@@ -1,0 +1,85 @@
+%PDF-1.4
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >> endobj
+4 0 obj << /Length 3382 >> stream
+BT
+/F2 18 Tf
+1 0 0 1 48 755 Tm (ADARSH SINGH) Tj
+/F1 10 Tf
+1 0 0 1 48 732 Tm (Ballia, U.P., India | adarshshahpur60@gmail.com | github.com/aa10sh | linkedin.com/in/adarsh60) Tj
+/F2 11 Tf
+1 0 0 1 48 711 Tm (PROFESSIONAL SUMMARY) Tj
+/F1 9.5 Tf
+1 0 0 1 48 695 Tm (Computer Science undergraduate with a strong foundation in DSA, Machine Learning, Deep Learning, NLP,) Tj
+/F1 9.5 Tf
+1 0 0 1 48 680.5 Tm (and Agentic AI. Experienced in end-to-end ML pipelines, full-stack AI apps \(React, FastAPI\),) Tj
+/F1 9.5 Tf
+1 0 0 1 48 666.0 Tm (automated testing \(Playwright\), and CI/CD deployment.) Tj
+/F2 11 Tf
+1 0 0 1 48 645.5 Tm (INTERNSHIP EXPERIENCE) Tj
+/F2 10 Tf
+1 0 0 1 48 629.5 Tm (QA Automation Intern - Alt Digital Technologies \(Jun 2026 - Present\)) Tj
+/F1 9.5 Tf
+1 0 0 1 48 614.5 Tm (- Engineered end-to-end automated test coverage for a production web platform using Playwright & JS.) Tj
+/F1 9.5 Tf
+1 0 0 1 48 600.0 Tm (- Architected a data-driven testing framework for parameterized tests across multiple datasets.) Tj
+/F2 10 Tf
+1 0 0 1 48 585.5 Tm (Data Science Intern - HCLTech \(Jul 2026 - Aug 2026\)) Tj
+/F1 9.5 Tf
+1 0 0 1 48 570.5 Tm (- Built a PyTorch Transformer model to generate synthetic E-Nose time-series sensor data.) Tj
+/F1 9.5 Tf
+1 0 0 1 48 556.0 Tm (- Validated downstream utility with LSTM classifiers on real, synthetic, and hybrid datasets.) Tj
+/F2 11 Tf
+1 0 0 1 48 535.5 Tm (KEY PROJECTS) Tj
+/F2 10 Tf
+1 0 0 1 48 519.5 Tm (Cognify AI \(2026\) | Python, LangGraph, FastAPI, React 19, OpenAI API, PostgreSQL, LangSmith, Docker) Tj
+/F1 9.5 Tf
+1 0 0 1 48 504.5 Tm (- Full-stack Agentic AI cognitive recall platform with Writing & Whisper Voice Recall and JWT auth.) Tj
+/F1 9.5 Tf
+1 0 0 1 48 490.0 Tm (- Parallel multi-agent evaluation pipeline cutting latency ~10x to ~5s at 100% eval accuracy.) Tj
+/F2 10 Tf
+1 0 0 1 48 475.5 Tm (InsureSense-AI \(2026\) | Python, Scikit-learn, Random Forest, Docker, AWS EC2/ECR/S3, GitHub Actions) Tj
+/F1 9.5 Tf
+1 0 0 1 48 460.5 Tm (- End-to-end ML pipeline \(Ingestion -> Validation -> Training -> Deployment\) for insurance prediction.) Tj
+/F1 9.5 Tf
+1 0 0 1 48 446.0 Tm (- Automated CI/CD via GitHub Actions cutting deployment effort ~80% on AWS EC2 using ECR.) Tj
+/F2 11 Tf
+1 0 0 1 48 425.5 Tm (TECHNICAL SKILLS) Tj
+/F1 9.5 Tf
+1 0 0 1 48 409.5 Tm (Languages: Python, C++, JavaScript, MySQL | Core: OOP, DSA, DBMS, OS, Computer Networks) Tj
+/F1 9.5 Tf
+1 0 0 1 48 395.0 Tm (Web & Backend: FastAPI, Pydantic, REST APIs, React, Tailwind CSS) Tj
+/F1 9.5 Tf
+1 0 0 1 48 380.5 Tm (AI/ML: Machine Learning, Deep Learning, NLP, LangChain, LangGraph, RAG) Tj
+/F1 9.5 Tf
+1 0 0 1 48 366.0 Tm (Testing & DevOps: Playwright, Test Automation, Docker, AWS EC2/ECR/S3, GitHub Actions \(CI/CD\)) Tj
+/F2 11 Tf
+1 0 0 1 48 345.5 Tm (ACHIEVEMENTS & POSITIONS OF RESPONSIBILITY) Tj
+/F1 9.5 Tf
+1 0 0 1 48 329.5 Tm (- Top 30 / 1,284 teams - Tech Zephyr 2025 ML Hackathon, IIT Bhubaneswar \(top 2.3% nationally\).) Tj
+/F1 9.5 Tf
+1 0 0 1 48 315.0 Tm (- Winner - Bellatrix 2024 hackathon; 350+ DSA and 50+ MySQL problems solved.) Tj
+/F1 9.5 Tf
+1 0 0 1 48 300.5 Tm (- Placement Coordinator, KNIT Sultanpur \(mentoring 500+ students\) | AI/ML Core Member, GDG KNIT.) Tj
+/F2 11 Tf
+1 0 0 1 48 280.0 Tm (EDUCATION) Tj
+/F1 9.5 Tf
+1 0 0 1 48 264.0 Tm (Kamla Nehru Institute of Technology \(KNIT\), Sultanpur \(2023 - 2027\) | B.Tech CSE | CGPA: 8.0/10.0) Tj
+ET
+endstream endobj
+5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj
+6 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >> endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000251 00000 n 
+0000003685 00000 n 
+0000003755 00000 n 
+trailer << /Size 7 /Root 1 0 R >>
+startxref
+3830
+%%EOF
