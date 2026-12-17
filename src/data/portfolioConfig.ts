@@ -88,9 +88,9 @@ export const portfolioConfig = {
      */
     avatarImage: '/avatar.png',
     /**
-     * Place your resume PDF in `public/Adarsh_Singh_Resume.pdf`.
+     * Resume PDF stored in `public/Resume_10Dec.pdf`.
      */
-    resumePath: '/Adarsh_Singh_Resume.pdf',
+    resumePath: '/Resume_10Dec.pdf',
     resumeFilename: 'Adarsh_Singh_Resume.pdf',
     availabilityNote: 'Open to software roles, AI engineering, and selective client projects',
   },
