@@ -92,6 +92,114 @@ type FormSubmitResult =
   | { type: 'fallback_ready'; mailtoHref: string; summaryText: string }
   | { type: 'error'; message: string; mailtoHref: string; summaryText: string };
 
+const EMAIL_REGEX =
+  /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
+
+const EMAIL_DOMAIN_TYPOS: Record<string, string> = {
+  'gamil.com': 'gmail.com',
+  'gmial.com': 'gmail.com',
+  'gmal.com': 'gmail.com',
+  'gmaill.com': 'gmail.com',
+  'gnail.com': 'gmail.com',
+  'gmail.co': 'gmail.com',
+  'gmail.con': 'gmail.com',
+  'gmail.cm': 'gmail.com',
+  'gmail.om': 'gmail.com',
+  'yaho.com': 'yahoo.com',
+  'yahoo.con': 'yahoo.com',
+  'outlok.com': 'outlook.com',
+  'hotmal.com': 'hotmail.com',
+};
+
+function validateEmailAddress(raw: string): string | null {
+  const email = raw.trim().toLowerCase();
+  if (!email) {
+    return 'Please enter your email address.';
+  }
+  if (email.includes('..') || !EMAIL_REGEX.test(email)) {
+    return 'Please enter a valid email address (e.g. name@gmail.com).';
+  }
+  const [, domain = ''] = email.split('@');
+  const tld = domain.split('.').pop() ?? '';
+  if (tld.length < 2 || /^\d+$/.test(tld)) {
+    return 'Please enter a valid email domain (e.g. .com, .in, .org).';
+  }
+  if (EMAIL_DOMAIN_TYPOS[domain]) {
+    return `Did you mean @${EMAIL_DOMAIN_TYPOS[domain]}? Please check the spelling.`;
+  }
+  return null;
+}
+
+function getMobileValidation(raw: string): {
+  error: string | null;
+  digitCount: number;
+  expectedCountLabel: string;
+} {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { error: null, digitCount: 0, expectedCountLabel: '' };
+  }
+
+  if (/[^0-9+\-\s()]/.test(trimmed)) {
+    const digitsOnly = trimmed.replace(/\D/g, '');
+    return {
+      error: 'Phone number can only contain digits, spaces, hyphens, and an optional +91 prefix.',
+      digitCount: digitsOnly.length,
+      expectedCountLabel: `${digitsOnly.length}/10 digits`,
+    };
+  }
+
+  const plusCount = (trimmed.match(/\+/g) || []).length;
+  if (plusCount > 1 || (plusCount === 1 && !trimmed.startsWith('+'))) {
+    const digitsOnly = trimmed.replace(/\D/g, '');
+    return {
+      error: 'The + country prefix can only appear at the beginning.',
+      digitCount: digitsOnly.length,
+      expectedCountLabel: `${digitsOnly.length}/10 digits`,
+    };
+  }
+
+  const allDigits = trimmed.replace(/\D/g, '');
+
+  // Handle +91 / 91 (12-digit) or leading 0 (11-digit) Indian numbers by checking the 10-digit subscriber number
+  let localDigits = allDigits;
+  if (trimmed.startsWith('+91') || (allDigits.length > 10 && allDigits.startsWith('91'))) {
+    localDigits = allDigits.slice(2);
+  } else if (trimmed.startsWith('0') && allDigits.length === 11) {
+    localDigits = allDigits.slice(1);
+  }
+
+  // International non-+91 numbers
+  if (trimmed.startsWith('+') && !trimmed.startsWith('+91')) {
+    if (allDigits.length < 10 || allDigits.length > 15) {
+      return {
+        error: `International phone number must have 10 to 15 digits (currently ${allDigits.length}).`,
+        digitCount: allDigits.length,
+        expectedCountLabel: `${allDigits.length} digits`,
+      };
+    }
+    return {
+      error: null,
+      digitCount: allDigits.length,
+      expectedCountLabel: `${allDigits.length} digits`,
+    };
+  }
+
+  if (localDigits.length !== 10) {
+    return {
+      error: `Mobile number must be exactly 10 digits (currently ${localDigits.length}/10).`,
+      digitCount: localDigits.length,
+      expectedCountLabel: `${localDigits.length}/10 digits`,
+    };
+  }
+
+  return {
+    error: null,
+    digitCount: localDigits.length,
+    expectedCountLabel: '10/10 digits',
+  };
+}
+
 function formatEnquiryText(form: ProjectEnquiryState): string {
   return [
     `Full Name: ${form.fullName.trim()}`,
@@ -201,8 +309,13 @@ export function ServicesContactPage() {
     if (!enquiry.fullName.trim()) {
       errors.fullName = 'Please enter your full name.';
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(enquiry.email.trim())) {
-      errors.email = 'Please enter a valid email address.';
+    const emailErr = validateEmailAddress(enquiry.email);
+    if (emailErr) {
+      errors.email = emailErr;
+    }
+    const phoneCheck = getMobileValidation(enquiry.phone);
+    if (phoneCheck.error) {
+      errors.phone = phoneCheck.error;
     }
     if (enquiry.problemDescription.trim().length < 20) {
       errors.problemDescription =
@@ -279,8 +392,15 @@ export function ServicesContactPage() {
     if (!teaTalk.name.trim()) {
       errors.name = 'Please share your name.';
     }
-    if (!teaTalk.contact.trim()) {
-      errors.contact = 'Please enter an email or contact handle so I can reply.';
+    const contactVal = teaTalk.contact.trim();
+    if (!contactVal) {
+      errors.contact = 'Please enter an email or 10-digit mobile number so I can reply.';
+    } else if (contactVal.includes('@')) {
+      const emailErr = validateEmailAddress(contactVal);
+      if (emailErr) errors.contact = emailErr;
+    } else if (/^[\d+\-\s()]+$/.test(contactVal)) {
+      const phoneCheck = getMobileValidation(contactVal);
+      if (phoneCheck.error) errors.contact = phoneCheck.error;
     }
     if (teaTalk.message.trim().length < 10) {
       errors.message = 'Please write a short note about what you would like to discuss.';
@@ -360,6 +480,8 @@ export function ServicesContactPage() {
   const activeDomain =
     portfolioConfig.managementDomains.find((d) => d.id === activeMgmtDomain) ??
     portfolioConfig.managementDomains[0];
+
+  const livePhoneCheck = getMobileValidation(enquiry.phone);
 
   return (
     <PageShell>
@@ -948,8 +1070,25 @@ export function ServicesContactPage() {
                       type="email"
                       required
                       value={enquiry.email}
-                      onChange={(e) => setEnquiry({ ...enquiry, email: e.target.value })}
-                      placeholder="you@business.com"
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        setEnquiry({ ...enquiry, email: value });
+                        if (enquiryErrors.email) {
+                          setEnquiryErrors((prev) => ({
+                            ...prev,
+                            email: validateEmailAddress(value) ?? undefined,
+                          }));
+                        }
+                      }}
+                      onBlur={() =>
+                        setEnquiryErrors((prev) => ({
+                          ...prev,
+                          email: enquiry.email.trim()
+                            ? validateEmailAddress(enquiry.email) ?? undefined
+                            : prev.email,
+                        }))
+                      }
+                      placeholder="you@gmail.com or you@business.com"
                       className="mt-1.5 w-full rounded-xl border border-slate-800 bg-[#080B12] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-sky-400/60 focus:outline-none"
                     />
                     {enquiryErrors.email && (
@@ -958,20 +1097,51 @@ export function ServicesContactPage() {
                   </div>
 
                   <div>
-                    <label
-                      htmlFor="enquiry-phone"
-                      className="block text-xs font-medium text-slate-300"
-                    >
-                      Phone Number <span className="text-slate-500">(optional)</span>
-                    </label>
+                    <div className="flex items-center justify-between">
+                      <label
+                        htmlFor="enquiry-phone"
+                        className="block text-xs font-medium text-slate-300"
+                      >
+                        Phone Number <span className="text-slate-500">(optional)</span>
+                      </label>
+                      {enquiry.phone.trim() && (
+                        <span
+                          className={`font-mono text-[11px] ${
+                            livePhoneCheck.error ? 'text-amber-300' : 'text-emerald-400'
+                          }`}
+                        >
+                          {livePhoneCheck.expectedCountLabel}
+                        </span>
+                      )}
+                    </div>
                     <input
                       id="enquiry-phone"
                       type="tel"
+                      inputMode="tel"
+                      maxLength={16}
                       value={enquiry.phone}
-                      onChange={(e) => setEnquiry({ ...enquiry, phone: e.target.value })}
-                      placeholder="+91 ..."
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        setEnquiry({ ...enquiry, phone: value });
+                        if (enquiryErrors.phone) {
+                          setEnquiryErrors((prev) => ({
+                            ...prev,
+                            phone: getMobileValidation(value).error ?? undefined,
+                          }));
+                        }
+                      }}
+                      onBlur={() =>
+                        setEnquiryErrors((prev) => ({
+                          ...prev,
+                          phone: getMobileValidation(enquiry.phone).error ?? undefined,
+                        }))
+                      }
+                      placeholder="10-digit mobile (e.g. 9876543210 or +91 ...)"
                       className="mt-1.5 w-full rounded-xl border border-slate-800 bg-[#080B12] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-sky-400/60 focus:outline-none"
                     />
+                    {enquiryErrors.phone && (
+                      <p className="mt-1 text-xs text-rose-400">{enquiryErrors.phone}</p>
+                    )}
                   </div>
 
                   <div>

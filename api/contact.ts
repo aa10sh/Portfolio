@@ -128,9 +128,34 @@ export default async function handler(
 
   const name = (body.name ?? '').trim();
   const email = (body.email ?? '').trim();
+  const phone = (body.phone ?? '').trim();
   const problemDescription = (body.problemDescription ?? '').trim();
 
-  if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || problemDescription.length < 20 || !body.consent) {
+  const validEmail =
+    !email.includes('..') &&
+    /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]{2,})+$/.test(email);
+
+  let validPhone = true;
+  if (phone) {
+    if (/[^0-9+\-\s()]/.test(phone)) {
+      validPhone = false;
+    } else {
+      const digits = phone.replace(/\D/g, '');
+      if (phone.startsWith('+') && !phone.startsWith('+91')) {
+        validPhone = digits.length >= 10 && digits.length <= 15;
+      } else {
+        const local =
+          phone.startsWith('+91') || (digits.length > 10 && digits.startsWith('91'))
+            ? digits.slice(2)
+            : phone.startsWith('0') && digits.length === 11
+              ? digits.slice(1)
+              : digits;
+        validPhone = local.length === 10;
+      }
+    }
+  }
+
+  if (!name || !validEmail || !validPhone || problemDescription.length < 20 || !body.consent) {
     return res.status(400).json({ error: 'Invalid or incomplete enquiry fields.' });
   }
 
