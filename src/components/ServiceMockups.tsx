@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLanguage } from '../context/LanguageContext';
 import {
   Award,
   BookOpen,
@@ -444,6 +445,22 @@ export function ManagementDashboardMockup() {
 }
 
 export function TeaTalkIllustration() {
+  const { lang } = useLanguage();
+
+  const badgeText =
+    lang === 'hi'
+      ? 'विचार · सिस्टम्स · बिल्डर संवाद'
+      : lang === 'hinglish'
+        ? 'Ideas · Systems · Builder Conversations'
+        : 'Ideas · Systems · Builder Conversations';
+
+  const captionText =
+    lang === 'hi'
+      ? 'कोई सेल्स पिच नहीं—बस सॉफ़्टवेयर, AI, उत्पादों और वास्तविक समस्याओं के समाधान पर एक सहज बातचीत।'
+      : lang === 'hinglish'
+        ? 'Koi pitch deck ya sales pressure nahi—bas software, AI, products aur real-world problem solving par ek thoughtful baat-cheet.'
+        : 'No pitch decks or sales pressure—just a thoughtful conversation about software, AI, products, and real-world problem solving.';
+
   return (
     <div className="relative overflow-hidden rounded-2xl border border-amber-400/20 bg-gradient-to-br from-[#19130D] via-[#100E12] to-[#0B0D14] p-6">
       <div
@@ -504,12 +521,9 @@ export function TeaTalkIllustration() {
 
         <div className="mt-2 inline-flex items-center gap-2 rounded-full border border-amber-400/25 bg-amber-400/10 px-3 py-1 font-mono text-[11px] text-amber-200">
           <Coffee className="h-3.5 w-3.5" />
-          <span>Ideas · Systems · Builder Conversations</span>
+          <span>{badgeText}</span>
         </div>
-        <p className="mt-3 text-xs leading-relaxed text-slate-300">
-          No pitch decks or sales pressure—just a thoughtful conversation about software, AI,
-          products, and real-world problem solving.
-        </p>
+        <p className="mt-3 text-xs leading-relaxed text-slate-300">{captionText}</p>
       </div>
     </div>
   );

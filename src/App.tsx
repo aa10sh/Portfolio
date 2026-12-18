@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { AnimatePresence, MotionConfig } from 'framer-motion';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
+import { LanguageProvider } from './context/LanguageContext';
 
 const HomePage = lazy(() =>
   import('./pages/HomePage').then((m) => ({ default: m.HomePage }))
@@ -57,16 +58,18 @@ function AppRoutes() {
 
 export function App() {
   return (
-    <MotionConfig reducedMotion="user">
-      <BrowserRouter>
-        <ScrollManager />
-        <div className="flex min-h-screen flex-col bg-[#07090E] text-slate-100">
-          <Navbar />
-          <AppRoutes />
-          <Footer />
-        </div>
-      </BrowserRouter>
-    </MotionConfig>
+    <LanguageProvider>
+      <MotionConfig reducedMotion="user">
+        <BrowserRouter>
+          <ScrollManager />
+          <div className="flex min-h-screen flex-col bg-[#07090E] text-slate-100">
+            <Navbar />
+            <AppRoutes />
+            <Footer />
+          </div>
+        </BrowserRouter>
+      </MotionConfig>
+    </LanguageProvider>
   );
 }
 

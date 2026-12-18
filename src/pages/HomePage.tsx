@@ -20,6 +20,8 @@ import { GithubIcon, LinkedinIcon } from '../components/BrandIcons';
 import { PageMeta } from '../components/PageMeta';
 import { PageShell, Reveal, StaggerGrid, StaggerItem } from '../components/MotionPrimitives';
 import { ProjectMockup } from '../components/ProjectMockup';
+import { useLanguage } from '../context/LanguageContext';
+import { translations } from '../data/translations';
 
 const capabilityIcons = [Code2, Briefcase, Cpu, Workflow];
 
@@ -31,6 +33,9 @@ function FeaturedProjectModal({
   onClose: () => void;
 }) {
   const prefersReduced = useReducedMotion();
+  const { lang } = useLanguage();
+  const t = translations[lang].home;
+  const localized = t.projectsById[project.id];
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -39,6 +44,13 @@ function FeaturedProjectModal({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
+
+  const subtitle = localized?.subtitle ?? project.subtitle;
+  const problem = localized?.problem ?? project.problem;
+  const whyBuilt = localized?.whyBuilt ?? project.whyBuilt;
+  const architecture = localized?.architecture ?? project.architecture;
+  const features = localized?.features ?? project.features;
+  const challenges = localized?.challenges ?? project.challenges;
 
   return (
     <div
@@ -74,12 +86,12 @@ function FeaturedProjectModal({
             >
               {project.title}
             </h2>
-            <p className="mt-1 text-sm text-slate-400">{project.subtitle}</p>
+            <p className="mt-1 text-sm text-slate-400">{subtitle}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close project details"
+            aria-label={t.close}
             className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700 hover:text-white"
           >
             <X className="h-4 w-4" />
@@ -93,25 +105,25 @@ function FeaturedProjectModal({
         <div className="mt-6 space-y-6 text-sm leading-relaxed">
           <div>
             <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-sky-400">
-              Problem Statement
+              {t.problemLabel}
             </h3>
-            <p className="mt-2 text-slate-300">{project.problem}</p>
+            <p className="mt-2 text-slate-300">{problem}</p>
           </div>
 
           <div>
             <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-sky-400">
-              Why It Was Developed
+              {t.whyBuiltLabel}
             </h3>
-            <p className="mt-2 text-slate-300">{project.whyBuilt}</p>
+            <p className="mt-2 text-slate-300">{whyBuilt}</p>
           </div>
 
           <div>
             <h3 className="flex items-center gap-1.5 font-mono text-xs font-semibold uppercase tracking-wider text-sky-400">
               <Layers className="h-3.5 w-3.5" />
-              <span>System Architecture &amp; Workflow</span>
+              <span>{t.architectureLabel}</span>
             </h3>
             <ul className="mt-2.5 space-y-2">
-              {project.architecture.map((step, index) => (
+              {architecture.map((step, index) => (
                 <li
                   key={step}
                   className="flex items-start gap-2.5 rounded-xl border border-slate-800/80 bg-[#090D16] px-3.5 py-2.5 text-slate-300"
@@ -127,10 +139,10 @@ function FeaturedProjectModal({
 
           <div>
             <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-sky-400">
-              Main Features
+              {t.featuresLabel}
             </h3>
             <ul className="mt-2.5 space-y-2">
-              {project.features.map((feature) => (
+              {features.map((feature) => (
                 <li key={feature} className="flex items-start gap-2.5 text-slate-300">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />
                   <span>{feature}</span>
@@ -142,10 +154,10 @@ function FeaturedProjectModal({
           <div>
             <h3 className="flex items-center gap-1.5 font-mono text-xs font-semibold uppercase tracking-wider text-sky-400">
               <Wrench className="h-3.5 w-3.5" />
-              <span>Challenges Encountered</span>
+              <span>{t.challengesLabel}</span>
             </h3>
             <ul className="mt-2.5 space-y-2">
-              {project.challenges.map((challenge) => (
+              {challenges.map((challenge) => (
                 <li
                   key={challenge}
                   className="rounded-xl border border-slate-800/80 bg-[#0A0E17] p-3.5 text-slate-300"
@@ -165,7 +177,7 @@ function FeaturedProjectModal({
                 className="inline-flex items-center gap-2 rounded-xl bg-sky-400 px-4 py-2.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-sky-300"
               >
                 <GithubIcon className="h-4 w-4" />
-                <span>View GitHub Repository</span>
+                <span>{t.viewGithubRepo}</span>
                 <ArrowUpRight className="h-4 w-4" />
               </a>
               {project.liveDemoUrl && (
@@ -175,7 +187,7 @@ function FeaturedProjectModal({
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/35 bg-emerald-400/10 px-4 py-2.5 text-sm font-semibold text-emerald-200 transition-colors hover:bg-emerald-400/20"
                 >
-                  <span>Open Live Demo</span>
+                  <span>{t.openLiveDemo}</span>
                   <ArrowUpRight className="h-4 w-4" />
                 </a>
               )}
@@ -185,7 +197,7 @@ function FeaturedProjectModal({
               onClick={onClose}
               className="rounded-xl border border-slate-700 px-4 py-2 text-sm text-slate-300 hover:border-slate-600 hover:text-white"
             >
-              Close
+              {t.close}
             </button>
           </div>
         </div>
@@ -198,13 +210,12 @@ export function HomePage() {
   const prefersReduced = useReducedMotion();
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
   const featuredProjects = portfolioConfig.projects.filter((p) => p.featured);
+  const { lang } = useLanguage();
+  const t = translations[lang].home;
 
   return (
     <PageShell>
-      <PageMeta
-        title="Adarsh Singh — Software Developer | AI/ML Enthusiast | Technology Entrepreneur"
-        description="Portfolio of Adarsh Singh — Software Developer, AI/ML Systems Builder, and emerging Technology Entrepreneur building practical software products and AI-powered business solutions."
-      />
+      <PageMeta title={t.metaTitle} description={t.metaDescription} />
 
       {/* HERO SECTION */}
       <section className="relative overflow-hidden border-b border-slate-800/80 bg-grid-pattern">
@@ -256,7 +267,7 @@ export function HomePage() {
                   {portfolioConfig.personal.name}
                 </p>
                 <p className="mt-1 font-mono text-xs text-sky-300/95 sm:text-sm">
-                  {portfolioConfig.personal.headlineTitle}
+                  {t.headlineTitle}
                 </p>
               </motion.div>
 
@@ -264,9 +275,9 @@ export function HomePage() {
                 initial={prefersReduced ? false : { opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.48, delay: 0.06 }}
-                className="mt-5 font-display text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-[3.25rem] lg:leading-[1.1]"
+                className="mt-5 font-display text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-[3.25rem] lg:leading-[1.15]"
               >
-                {portfolioConfig.personal.heroHeadline}
+                {t.heroHeadline}
               </motion.h1>
 
               <motion.p
@@ -275,7 +286,7 @@ export function HomePage() {
                 transition={{ duration: 0.48, delay: 0.12 }}
                 className="mt-5 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg"
               >
-                {portfolioConfig.personal.heroSubheading}
+                {t.heroSubheading}
               </motion.p>
 
               {/* CTAs */}
@@ -289,14 +300,14 @@ export function HomePage() {
                   href="#featured-projects"
                   className="inline-flex items-center gap-2 rounded-xl bg-sky-400 px-5 py-3 text-sm font-semibold text-slate-950 shadow-sm transition-all hover:bg-sky-300 active:scale-[0.98]"
                 >
-                  <span>Explore My Personal Work</span>
+                  <span>{t.exploreWorkCta}</span>
                   <ArrowRight className="h-4 w-4" />
                 </a>
                 <Link
                   to="/services#enquiry"
                   className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/75 px-5 py-3 text-sm font-semibold text-slate-100 transition-colors hover:border-sky-400/50 hover:text-white"
                 >
-                  <span>Let&apos;s Build Something</span>
+                  <span>{t.buildSomethingCta}</span>
                   <ArrowUpRight className="h-4 w-4 text-sky-400" />
                 </Link>
               </motion.div>
@@ -327,16 +338,14 @@ export function HomePage() {
                   <span>LinkedIn</span>
                 </a>
                 <span className="hidden text-slate-700 sm:inline">|</span>
-                <span className="font-mono text-xs text-slate-400">
-                  {portfolioConfig.personal.brandTagline}
-                </span>
+                <span className="font-mono text-xs text-slate-400">{t.brandTagline}</span>
               </motion.div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* FEATURED PROJECTS */}
+      {/* FEATURED PROJECTS (STACKED) */}
       <section
         id="featured-projects"
         className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8"
@@ -345,14 +354,13 @@ export function HomePage() {
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <p className="font-mono text-xs font-semibold uppercase tracking-wider text-sky-400">
-                Selected Engineering Work
+                {t.selectedWorkEyebrow}
               </p>
               <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                Featured Projects
+                {t.featuredHeading}
               </h2>
               <p className="mt-2 max-w-2xl text-sm text-slate-400 sm:text-base">
-                End-to-end systems built across agentic AI, MLOps cloud pipelines, RAG microservices,
-                and intelligent business applications.
+                {t.featuredSubheading}
               </p>
             </div>
             <a
@@ -361,88 +369,91 @@ export function HomePage() {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 text-sm font-medium text-sky-300 transition-colors hover:text-sky-200"
             >
-              <span>View all on GitHub</span>
+              <span>{t.viewAllGithub}</span>
               <ArrowUpRight className="h-4 w-4" />
             </a>
           </div>
         </Reveal>
 
         <StaggerGrid className="mt-10 space-y-6">
-          {featuredProjects.map((project) => (
-            <StaggerItem key={project.id}>
-              <article className="surface-card surface-card-hover grid gap-6 rounded-2xl p-5 sm:p-7 lg:grid-cols-12 lg:items-center">
-                <div className="lg:col-span-5">
-                  <ProjectMockup variant={project.mockupVariant} />
-                </div>
-
-                <div className="flex h-full flex-col lg:col-span-7">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <span className="font-mono text-[11px] font-medium text-sky-300">
-                        {project.primaryCategory}
-                      </span>
-                      <h3 className="mt-1 font-display text-2xl font-bold text-white">
-                        {project.title}
-                      </h3>
-                    </div>
-                    {project.highlightBadge && (
-                      <span className="shrink-0 rounded-full border border-sky-400/25 bg-sky-400/10 px-2.5 py-0.5 font-mono text-[11px] text-sky-300">
-                        {project.highlightBadge}
-                      </span>
-                    )}
+          {featuredProjects.map((project) => {
+            const localizedProj = t.projectsById[project.id];
+            return (
+              <StaggerItem key={project.id}>
+                <article className="surface-card surface-card-hover grid gap-6 rounded-2xl p-5 sm:p-7 lg:grid-cols-12 lg:items-center">
+                  <div className="lg:col-span-5">
+                    <ProjectMockup variant={project.mockupVariant} />
                   </div>
 
-                  <p className="mt-3 text-sm leading-relaxed text-slate-300">
-                    {project.solutionOverview}
-                  </p>
-
-                  <div className="mt-4 flex flex-wrap gap-1.5">
-                    {project.technologies.map((tech) => (
-                      <span
-                        key={tech}
-                        className="rounded-md border border-slate-800 bg-slate-900/90 px-2.5 py-1 font-mono text-[11px] text-slate-300"
-                      >
-                        {tech}
-                      </span>
-                    ))}
-                  </div>
-
-                  <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-4 text-sm">
-                    <div className="flex items-center gap-4">
-                      <a
-                        href={project.githubUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 font-medium text-slate-300 transition-colors hover:text-white"
-                      >
-                        <GithubIcon className="h-4 w-4 text-sky-400" />
-                        <span>GitHub</span>
-                      </a>
-                      {project.liveDemoUrl && (
-                        <a
-                          href={project.liveDemoUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 font-medium text-emerald-300 transition-colors hover:text-emerald-200"
-                        >
-                          <span>Live Demo</span>
-                          <ArrowUpRight className="h-3.5 w-3.5" />
-                        </a>
+                  <div className="flex h-full flex-col lg:col-span-7">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <span className="font-mono text-[11px] font-medium text-sky-300">
+                          {project.primaryCategory}
+                        </span>
+                        <h3 className="mt-1 font-display text-2xl font-bold text-white">
+                          {project.title}
+                        </h3>
+                      </div>
+                      {project.highlightBadge && (
+                        <span className="shrink-0 rounded-full border border-sky-400/25 bg-sky-400/10 px-2.5 py-0.5 font-mono text-[11px] text-sky-300">
+                          {project.highlightBadge}
+                        </span>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedProject(project)}
-                      className="inline-flex items-center gap-1 font-medium text-sky-300 transition-colors hover:text-sky-200"
-                    >
-                      <span>Case Study</span>
-                      <ArrowRight className="h-4 w-4" />
-                    </button>
+
+                    <p className="mt-3 text-sm leading-relaxed text-slate-300">
+                      {localizedProj?.solutionOverview ?? project.solutionOverview}
+                    </p>
+
+                    <div className="mt-4 flex flex-wrap gap-1.5">
+                      {project.technologies.map((tech) => (
+                        <span
+                          key={tech}
+                          className="rounded-md border border-slate-800 bg-slate-900/90 px-2.5 py-1 font-mono text-[11px] text-slate-300"
+                        >
+                          {tech}
+                        </span>
+                      ))}
+                    </div>
+
+                    <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-4 text-sm">
+                      <div className="flex items-center gap-4">
+                        <a
+                          href={project.githubUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 font-medium text-slate-300 transition-colors hover:text-white"
+                        >
+                          <GithubIcon className="h-4 w-4 text-sky-400" />
+                          <span>GitHub</span>
+                        </a>
+                        {project.liveDemoUrl && (
+                          <a
+                            href={project.liveDemoUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-medium text-emerald-300 transition-colors hover:text-emerald-200"
+                          >
+                            <span>{t.liveDemo}</span>
+                            <ArrowUpRight className="h-3.5 w-3.5" />
+                          </a>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedProject(project)}
+                        className="inline-flex items-center gap-1 font-medium text-sky-300 transition-colors hover:text-sky-200"
+                      >
+                        <span>{t.caseStudy}</span>
+                        <ArrowRight className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
-                </div>
-              </article>
-            </StaggerItem>
-          ))}
+                </article>
+              </StaggerItem>
+            );
+          })}
         </StaggerGrid>
       </section>
 
@@ -452,20 +463,17 @@ export function HomePage() {
           <Reveal>
             <div className="max-w-2xl">
               <p className="font-mono text-xs font-semibold uppercase tracking-wider text-sky-400">
-                Capabilities
+                {t.capabilitiesEyebrow}
               </p>
               <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                What I Do
+                {t.whatIDoHeading}
               </h2>
-              <p className="mt-2 text-sm text-slate-400 sm:text-base">
-                Combining full-stack software development, AI/ML engineering, and quality automation
-                to deliver dependable products.
-              </p>
+              <p className="mt-2 text-sm text-slate-400 sm:text-base">{t.whatIDoSubheading}</p>
             </div>
           </Reveal>
 
           <StaggerGrid className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {portfolioConfig.homeCapabilities.map((item, idx) => {
+            {t.capabilities.map((item, idx) => {
               const Icon = capabilityIcons[idx % capabilityIcons.length];
               return (
                 <StaggerItem key={item.id}>
@@ -499,24 +507,22 @@ export function HomePage() {
               <div className="lg:col-span-7">
                 <span className="inline-flex items-center gap-2 rounded-full border border-sky-400/30 bg-sky-400/10 px-3 py-1 font-mono text-xs text-sky-300">
                   <Sparkles className="h-3.5 w-3.5" />
-                  {portfolioConfig.ventureVision.label}
+                  {t.ventureLabel}
                 </span>
                 <h2 className="mt-4 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                  {portfolioConfig.ventureVision.title}
+                  {t.ventureTitle}
                 </h2>
                 <p className="mt-4 text-sm leading-relaxed text-slate-300 sm:text-base">
-                  {portfolioConfig.ventureVision.homeDescription}
+                  {t.ventureDesc}
                 </p>
-                <p className="mt-3 text-xs text-slate-400">
-                  {portfolioConfig.ventureVision.disclaimer}
-                </p>
+                <p className="mt-3 text-xs text-slate-400">{t.ventureDisclaimer}</p>
 
                 <div className="mt-6">
                   <Link
                     to="/services"
                     className="inline-flex items-center gap-2 rounded-xl border border-sky-400/40 bg-sky-400/10 px-5 py-2.5 text-sm font-semibold text-sky-200 transition-colors hover:bg-sky-400/20"
                   >
-                    <span>Explore What I&apos;m Building</span>
+                    <span>{t.ventureCta}</span>
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 </div>
@@ -526,10 +532,10 @@ export function HomePage() {
                 <div className="rounded-2xl border border-slate-800/90 bg-[#080B12]/90 p-5 sm:p-6">
                   <p className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-slate-300">
                     <Bot className="h-4 w-4 text-sky-400" />
-                    How It Helps Business Owners
+                    {t.ventureGoalsHeading}
                   </p>
                   <ul className="mt-4 space-y-3">
-                    {portfolioConfig.ventureVision.goals.map((goal) => (
+                    {t.ventureGoals.map((goal) => (
                       <li key={goal} className="flex items-start gap-2.5 text-sm text-slate-300">
                         <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-sky-400" />
                         <span>{goal}</span>
@@ -548,24 +554,24 @@ export function HomePage() {
         <div className="mx-auto max-w-4xl px-4 py-16 text-center sm:px-6 sm:py-20 lg:px-8">
           <Reveal>
             <p className="font-mono text-xs font-semibold uppercase tracking-wider text-sky-400">
-              {portfolioConfig.personal.philosophy}
+              {t.finalPhilosophy}
             </p>
             <h2 className="mt-3 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
-              Have an idea or a business challenge? Let&apos;s discuss how technology can help.
+              {t.finalHeading}
             </h2>
             <div className="mt-7 flex flex-wrap items-center justify-center gap-4">
               <Link
                 to="/services#enquiry"
                 className="inline-flex items-center gap-2 rounded-xl bg-sky-400 px-6 py-3 text-sm font-semibold text-slate-950 transition-colors hover:bg-sky-300"
               >
-                <span>Start a Conversation</span>
+                <span>{t.finalPrimaryCta}</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 to="/about"
                 className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/70 px-6 py-3 text-sm font-semibold text-slate-200 transition-colors hover:border-slate-600 hover:text-white"
               >
-                <span>Read My Journey</span>
+                <span>{t.finalSecondaryCta}</span>
               </Link>
             </div>
           </Reveal>

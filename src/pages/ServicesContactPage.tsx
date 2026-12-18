@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
   ArrowDown,
@@ -25,6 +25,8 @@ import { GithubIcon, LinkedinIcon } from '../components/BrandIcons';
 import { PageMeta } from '../components/PageMeta';
 import { PageShell, Reveal, StaggerGrid, StaggerItem } from '../components/MotionPrimitives';
 import { TeaTalkIllustration } from '../components/ServiceMockups';
+import { useLanguage } from '../context/LanguageContext';
+import { translations, type LocalizedContent } from '../data/translations';
 
 type BusinessCategory =
   | 'Education'
@@ -42,6 +44,41 @@ type ServiceRequired =
   | 'Android Application'
   | 'Website + Mobile Application'
   | 'Custom Software / Other';
+
+const BUSINESS_CATEGORIES: BusinessCategory[] = [
+  'Education',
+  'Retail / Grocery',
+  'Restaurant / Hotel',
+  'Media / Creative',
+  'Professional services',
+  'Personal brand',
+  'Other',
+];
+
+const SERVICE_OPTIONS: ServiceRequired[] = [
+  'Personal Brand Website',
+  'Business / Marketing Website',
+  'Business Management Application',
+  'Android Application',
+  'Website + Mobile Application',
+  'Custom Software / Other',
+];
+
+const BUDGET_OPTIONS = [
+  'Below ₹25,000',
+  '₹25,000–₹50,000',
+  '₹50,000–₹1 lakh',
+  '₹1–₹3 lakh',
+  'Above ₹3 lakh',
+  'Need consultation',
+];
+
+const TIMELINE_OPTIONS = [
+  'As soon as possible',
+  'Within one month',
+  'Within three months',
+  'Flexible',
+];
 
 interface ProjectEnquiryState {
   fullName: string;
@@ -111,26 +148,32 @@ const EMAIL_DOMAIN_TYPOS: Record<string, string> = {
   'hotmal.com': 'hotmail.com',
 };
 
-function validateEmailAddress(raw: string): string | null {
+type ValidationMessages = LocalizedContent['servicesPage']['validation'];
+
+function validateEmailAddress(raw: string, v: ValidationMessages): string | null {
   const email = raw.trim().toLowerCase();
   if (!email) {
-    return 'Please enter your email address.';
+    return v.emailRequired;
   }
   if (email.includes('..') || !EMAIL_REGEX.test(email)) {
-    return 'Please enter a valid email address (e.g. name@gmail.com).';
+    return v.emailInvalid;
   }
   const [, domain = ''] = email.split('@');
   const tld = domain.split('.').pop() ?? '';
   if (tld.length < 2 || /^\d+$/.test(tld)) {
-    return 'Please enter a valid email domain (e.g. .com, .in, .org).';
+    return v.emailDomainInvalid;
   }
   if (EMAIL_DOMAIN_TYPOS[domain]) {
-    return `Did you mean @${EMAIL_DOMAIN_TYPOS[domain]}? Please check the spelling.`;
+    return `${v.emailTypoPrefix}${EMAIL_DOMAIN_TYPOS[domain]}${v.emailTypoSuffix}`;
   }
   return null;
 }
 
-function getMobileValidation(raw: string): {
+function getMobileValidation(
+  raw: string,
+  v: ValidationMessages,
+  digitsSuffix: string
+): {
   error: string | null;
   digitCount: number;
   expectedCountLabel: string;
@@ -143,9 +186,9 @@ function getMobileValidation(raw: string): {
   if (/[^0-9+\-\s()]/.test(trimmed)) {
     const digitsOnly = trimmed.replace(/\D/g, '');
     return {
-      error: 'Phone number can only contain digits, spaces, hyphens, and an optional +91 prefix.',
+      error: v.phoneAllowedChars,
       digitCount: digitsOnly.length,
-      expectedCountLabel: `${digitsOnly.length}/10 digits`,
+      expectedCountLabel: `${digitsOnly.length}/10 ${digitsSuffix}`,
     };
   }
 
@@ -153,15 +196,14 @@ function getMobileValidation(raw: string): {
   if (plusCount > 1 || (plusCount === 1 && !trimmed.startsWith('+'))) {
     const digitsOnly = trimmed.replace(/\D/g, '');
     return {
-      error: 'The + country prefix can only appear at the beginning.',
+      error: v.phonePlusPosition,
       digitCount: digitsOnly.length,
-      expectedCountLabel: `${digitsOnly.length}/10 digits`,
+      expectedCountLabel: `${digitsOnly.length}/10 ${digitsSuffix}`,
     };
   }
 
   const allDigits = trimmed.replace(/\D/g, '');
 
-  // Handle +91 / 91 (12-digit) or leading 0 (11-digit) Indian numbers by checking the 10-digit subscriber number
   let localDigits = allDigits;
   if (trimmed.startsWith('+91') || (allDigits.length > 10 && allDigits.startsWith('91'))) {
     localDigits = allDigits.slice(2);
@@ -169,34 +211,33 @@ function getMobileValidation(raw: string): {
     localDigits = allDigits.slice(1);
   }
 
-  // International non-+91 numbers
   if (trimmed.startsWith('+') && !trimmed.startsWith('+91')) {
     if (allDigits.length < 10 || allDigits.length > 15) {
       return {
-        error: `International phone number must have 10 to 15 digits (currently ${allDigits.length}).`,
+        error: v.phoneIntlLength(allDigits.length),
         digitCount: allDigits.length,
-        expectedCountLabel: `${allDigits.length} digits`,
+        expectedCountLabel: `${allDigits.length} ${digitsSuffix}`,
       };
     }
     return {
       error: null,
       digitCount: allDigits.length,
-      expectedCountLabel: `${allDigits.length} digits`,
+      expectedCountLabel: `${allDigits.length} ${digitsSuffix}`,
     };
   }
 
   if (localDigits.length !== 10) {
     return {
-      error: `Mobile number must be exactly 10 digits (currently ${localDigits.length}/10).`,
+      error: v.phoneTenDigits(localDigits.length),
       digitCount: localDigits.length,
-      expectedCountLabel: `${localDigits.length}/10 digits`,
+      expectedCountLabel: `${localDigits.length}/10 ${digitsSuffix}`,
     };
   }
 
   return {
     error: null,
     digitCount: localDigits.length,
-    expectedCountLabel: '10/10 digits',
+    expectedCountLabel: `10/10 ${digitsSuffix}`,
   };
 }
 
@@ -232,7 +273,6 @@ async function postSubmission(endpoint: string, payload: Record<string, unknown>
   const isGoogleAppsScript = endpoint.includes('script.google.com');
   const response = await fetch(endpoint, {
     method: 'POST',
-    // Google Apps Script does not answer OPTIONS preflight, so send a CORS-simple text/plain payload.
     headers: isGoogleAppsScript
       ? { 'Content-Type': 'text/plain;charset=utf-8' }
       : { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -259,6 +299,10 @@ async function postSubmission(endpoint: string, payload: Record<string, unknown>
 }
 
 export function ServicesContactPage() {
+  const { lang } = useLanguage();
+  const t = translations[lang].servicesPage;
+  const v = t.validation;
+
   const [enquiry, setEnquiry] = useState<ProjectEnquiryState>(initialEnquiryState);
   const [enquiryErrors, setEnquiryErrors] = useState<
     Partial<Record<keyof ProjectEnquiryState, string>>
@@ -271,18 +315,26 @@ export function ServicesContactPage() {
     'business-management': true,
   });
   const [activeMgmtDomain, setActiveMgmtDomain] = useState<string>(
-    portfolioConfig.managementDomains[0].id
+    t.managementDomains[0].id
   );
 
-  // Tea Talk state
   const [teaTalkOpen, setTeaTalkOpen] = useState(false);
-  const [teaTalk, setTeaTalk] = useState<TeaTalkState>(initialTeaTalkState);
+  const [teaTalk, setTeaTalk] = useState<TeaTalkState>({
+    ...initialTeaTalkState,
+    topic: t.teaTalk.defaultTopic,
+  });
   const [teaTalkErrors, setTeaTalkErrors] = useState<
     Partial<Record<keyof TeaTalkState, string>>
   >({});
   const [teaTalkStatus, setTeaTalkStatus] = useState<FormSubmitResult>({ type: 'idle' });
   const [lastTeaFingerprint, setLastTeaFingerprint] = useState<string>('');
   const [copiedTea, setCopiedTea] = useState(false);
+
+  // Clear stale language-specific errors when user switches language
+  useEffect(() => {
+    setEnquiryErrors({});
+    setTeaTalkErrors({});
+  }, [lang]);
 
   const selectServiceAndOpenForm = (
     service: ServiceRequired,
@@ -307,22 +359,21 @@ export function ServicesContactPage() {
   const validateEnquiry = (): boolean => {
     const errors: Partial<Record<keyof ProjectEnquiryState, string>> = {};
     if (!enquiry.fullName.trim()) {
-      errors.fullName = 'Please enter your full name.';
+      errors.fullName = v.fullNameRequired;
     }
-    const emailErr = validateEmailAddress(enquiry.email);
+    const emailErr = validateEmailAddress(enquiry.email, v);
     if (emailErr) {
       errors.email = emailErr;
     }
-    const phoneCheck = getMobileValidation(enquiry.phone);
+    const phoneCheck = getMobileValidation(enquiry.phone, v, t.fields.digitsSuffix);
     if (phoneCheck.error) {
       errors.phone = phoneCheck.error;
     }
     if (enquiry.problemDescription.trim().length < 20) {
-      errors.problemDescription =
-        'Please share at least 20 characters describing your business problem or requirement.';
+      errors.problemDescription = v.problemMinLen;
     }
     if (!enquiry.consent) {
-      errors.consent = 'Please confirm consent before sending your enquiry.';
+      errors.consent = v.consentRequired;
     }
     setEnquiryErrors(errors);
     return Object.keys(errors).length === 0;
@@ -371,8 +422,7 @@ export function ServicesContactPage() {
       setLastEnquiryFingerprint(summaryText);
       setEnquiryStatus({
         type: 'submitted_api',
-        message:
-          'Your project enquiry has been sent. Thank you for sharing your requirements—we will review them and reach out via email.',
+        message: t.submittedSuccessMsg,
       });
       setEnquiry(initialEnquiryState);
       setEnquiryErrors({});
@@ -380,7 +430,7 @@ export function ServicesContactPage() {
       const reason = err instanceof Error ? err.message : 'Unexpected submission error';
       setEnquiryStatus({
         type: 'error',
-        message: `Submission could not be completed (${reason}). Nothing was lost—send the prepared enquiry directly through your email app or copy it below.`,
+        message: `${v.errorPrefix}${reason}${v.errorSuffix}`,
         mailtoHref,
         summaryText,
       });
@@ -390,20 +440,20 @@ export function ServicesContactPage() {
   const validateTeaTalk = (): boolean => {
     const errors: Partial<Record<keyof TeaTalkState, string>> = {};
     if (!teaTalk.name.trim()) {
-      errors.name = 'Please share your name.';
+      errors.name = v.teaNameRequired;
     }
     const contactVal = teaTalk.contact.trim();
     if (!contactVal) {
-      errors.contact = 'Please enter an email or 10-digit mobile number so I can reply.';
+      errors.contact = v.teaContactRequired;
     } else if (contactVal.includes('@')) {
-      const emailErr = validateEmailAddress(contactVal);
+      const emailErr = validateEmailAddress(contactVal, v);
       if (emailErr) errors.contact = emailErr;
     } else if (/^[\d+\-\s()]+$/.test(contactVal)) {
-      const phoneCheck = getMobileValidation(contactVal);
+      const phoneCheck = getMobileValidation(contactVal, v, t.fields.digitsSuffix);
       if (phoneCheck.error) errors.contact = phoneCheck.error;
     }
     if (teaTalk.message.trim().length < 10) {
-      errors.message = 'Please write a short note about what you would like to discuss.';
+      errors.message = v.teaMessageMinLen;
     }
     setTeaTalkErrors(errors);
     return Object.keys(errors).length === 0;
@@ -447,15 +497,15 @@ export function ServicesContactPage() {
       setLastTeaFingerprint(summaryText);
       setTeaTalkStatus({
         type: 'submitted_api',
-        message: 'Your Tea Talk note has been sent! Looking forward to connecting.',
+        message: t.teaTalk.successMsg,
       });
-      setTeaTalk(initialTeaTalkState);
+      setTeaTalk({ ...initialTeaTalkState, topic: t.teaTalk.defaultTopic });
       setTeaTalkErrors({});
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'Unexpected submission error';
       setTeaTalkStatus({
         type: 'error',
-        message: `Submission could not be completed (${reason}). Use the pre-filled email button or copy your message below.`,
+        message: `${v.errorPrefix}${reason}${v.teaErrorSuffix}`,
         mailtoHref,
         summaryText,
       });
@@ -478,17 +528,13 @@ export function ServicesContactPage() {
   };
 
   const activeDomain =
-    portfolioConfig.managementDomains.find((d) => d.id === activeMgmtDomain) ??
-    portfolioConfig.managementDomains[0];
+    t.managementDomains.find((d) => d.id === activeMgmtDomain) ?? t.managementDomains[0];
 
-  const livePhoneCheck = getMobileValidation(enquiry.phone);
+  const livePhoneCheck = getMobileValidation(enquiry.phone, v, t.fields.digitsSuffix);
 
   return (
     <PageShell>
-      <PageMeta
-        title="Services & Contact — Custom Websites & Business Applications | Adarsh Singh"
-        description="We understand your business and build technology around your needs. Custom personal brand websites, business marketing sites, and tailored business management applications."
-      />
+      <PageMeta title={t.metaTitle} description={t.metaDescription} />
 
       {/* 1. STARTUP-FOCUSED HERO SECTION */}
       <section className="relative overflow-hidden border-b border-slate-800/80 bg-grid-pattern">
@@ -503,16 +549,15 @@ export function ServicesContactPage() {
               <div className="lg:col-span-8">
                 <span className="inline-flex items-center gap-2 rounded-full border border-sky-400/30 bg-sky-400/10 px-3 py-1 font-mono text-xs text-sky-300">
                   <Sparkles className="h-3.5 w-3.5" />
-                  <span>Founder-Led Technology Services · Early-Stage Venture</span>
+                  <span>{t.heroBadge}</span>
                 </span>
 
-                <h1 className="mt-5 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl lg:text-5xl lg:leading-[1.12]">
-                  We don&apos;t just build websites or applications. We build technology around your
-                  actual business needs.
+                <h1 className="mt-5 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl lg:text-5xl lg:leading-[1.15]">
+                  {t.heroHeading}
                 </h1>
 
                 <p className="mt-4 font-display text-lg font-semibold tracking-wide text-sky-300 sm:text-xl">
-                  Customized. Affordable. Reliable.
+                  {t.heroSubheading}
                 </p>
 
                 <div className="mt-8 flex flex-wrap items-center gap-3.5">
@@ -520,14 +565,14 @@ export function ServicesContactPage() {
                     href="#enquiry"
                     className="inline-flex items-center gap-2 rounded-xl bg-sky-400 px-6 py-3.5 text-sm font-semibold text-slate-950 shadow-sm transition-all hover:bg-sky-300 active:scale-[0.98]"
                   >
-                    <span>Tell Me About Your Project</span>
+                    <span>{t.heroPrimaryCta}</span>
                     <ArrowRight className="h-4 w-4" />
                   </a>
                   <a
                     href="#services"
                     className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/75 px-5 py-3.5 text-sm font-semibold text-slate-200 transition-colors hover:border-sky-400/50 hover:text-white"
                   >
-                    <span>Explore Three Service Pillars</span>
+                    <span>{t.heroSecondaryCta}</span>
                     <ArrowDown className="h-4 w-4 text-sky-400" />
                   </a>
                 </div>
@@ -536,28 +581,12 @@ export function ServicesContactPage() {
               <div className="lg:col-span-4">
                 <div className="surface-card rounded-2xl p-5 sm:p-6">
                   <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-sky-400">
-                    Three Ways We Help
+                    {t.pillarsEyebrow}
                   </p>
                   <div className="mt-4 space-y-3">
-                    {[
-                      {
-                        title: '1. Personal Brand Websites',
-                        sub: 'Digital identity, portfolio & public credibility',
-                        href: '#service-personal',
-                      },
-                      {
-                        title: '2. Business & Marketing Sites',
-                        sub: 'Visibility, catalogues & customer enquiries',
-                        href: '#service-business',
-                      },
-                      {
-                        title: '3. Business Management Apps',
-                        sub: 'Web & mobile software for daily operations',
-                        href: '#service-management',
-                      },
-                    ].map((pill) => (
+                    {t.pillars.map((pill) => (
                       <a
-                        key={pill.title}
+                        key={pill.href}
                         href={pill.href}
                         className="block rounded-xl border border-slate-800/90 bg-[#0A0E17] p-3.5 transition-colors hover:border-sky-400/40"
                       >
@@ -578,15 +607,12 @@ export function ServicesContactPage() {
         <Reveal>
           <div className="max-w-3xl">
             <p className="font-mono text-xs font-semibold uppercase tracking-wider text-sky-400">
-              How We Help You Establish, Improve &amp; Manage Your Digital Presence
+              {t.servicesEyebrow}
             </p>
             <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
-              Three Practical Ways We Work With You
+              {t.servicesHeading}
             </h2>
-            <p className="mt-2 text-sm text-slate-400 sm:text-base">
-              Choose the category closest to your current goal—every project is scoped around how
-              you actually operate.
-            </p>
+            <p className="mt-2 text-sm text-slate-400 sm:text-base">{t.servicesSubheading}</p>
           </div>
         </Reveal>
 
@@ -601,21 +627,21 @@ export function ServicesContactPage() {
                 <div className="max-w-3xl">
                   <div className="inline-flex items-center gap-2 rounded-full border border-sky-400/25 bg-sky-400/10 px-3 py-1 font-mono text-xs text-sky-300">
                     <UserCheck className="h-3.5 w-3.5" />
-                    <span>{portfolioConfig.services[0].badge}</span>
+                    <span>{t.services[0].badge}</span>
                   </div>
                   <h3 className="mt-4 font-display text-2xl font-bold text-white sm:text-3xl">
-                    {portfolioConfig.services[0].headline}
+                    {t.services[0].headline}
                   </h3>
                   <p className="mt-3 text-sm leading-relaxed text-slate-300">
-                    {portfolioConfig.services[0].problemStatement}
+                    {t.services[0].problemStatement}
                   </p>
 
                   <div className="mt-4">
                     <p className="font-mono text-[11px] uppercase tracking-wider text-slate-400">
-                      Built For
+                      {t.builtForLabel}
                     </p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
-                      {portfolioConfig.services[0].targetCustomers.map((cust) => (
+                      {t.services[0].targetCustomers.map((cust) => (
                         <span
                           key={cust}
                           className="rounded-md border border-slate-800 bg-[#0B1019] px-2.5 py-1 text-xs text-slate-300"
@@ -635,8 +661,8 @@ export function ServicesContactPage() {
                     >
                       <span>
                         {expandedService['personal-brand']
-                          ? 'Hide what we can build'
-                          : 'See what we can build'}
+                          ? t.hidePersonalBuilds
+                          : t.showPersonalBuilds}
                       </span>
                       {expandedService['personal-brand'] ? (
                         <ChevronUp className="h-3.5 w-3.5" />
@@ -647,7 +673,7 @@ export function ServicesContactPage() {
 
                     {expandedService['personal-brand'] && (
                       <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-                        {portfolioConfig.services[0].deliverables.map((item) => (
+                        {t.services[0].deliverables.map((item) => (
                           <li key={item} className="flex items-start gap-2 text-xs text-slate-300">
                             <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-400" />
                             <span>{item}</span>
@@ -666,7 +692,7 @@ export function ServicesContactPage() {
                     }
                     className="inline-flex items-center gap-2 rounded-xl bg-sky-400 px-5 py-3 text-sm font-semibold text-slate-950 transition-colors hover:bg-sky-300"
                   >
-                    <span>{portfolioConfig.services[0].ctaLabel}</span>
+                    <span>{t.services[0].ctaLabel}</span>
                     <ArrowRight className="h-4 w-4" />
                   </button>
                 </div>
@@ -684,21 +710,21 @@ export function ServicesContactPage() {
                 <div className="max-w-3xl">
                   <div className="inline-flex items-center gap-2 rounded-full border border-sky-400/25 bg-sky-400/10 px-3 py-1 font-mono text-xs text-sky-300">
                     <Globe className="h-3.5 w-3.5" />
-                    <span>{portfolioConfig.services[1].badge}</span>
+                    <span>{t.services[1].badge}</span>
                   </div>
                   <h3 className="mt-4 font-display text-2xl font-bold text-white sm:text-3xl">
-                    {portfolioConfig.services[1].headline}
+                    {t.services[1].headline}
                   </h3>
                   <p className="mt-3 text-sm leading-relaxed text-slate-300">
-                    {portfolioConfig.services[1].problemStatement}
+                    {t.services[1].problemStatement}
                   </p>
 
                   <div className="mt-4">
                     <p className="font-mono text-[11px] uppercase tracking-wider text-slate-400">
-                      Ideal For
+                      {t.idealForLabel}
                     </p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
-                      {portfolioConfig.services[1].targetCustomers.map((cust) => (
+                      {t.services[1].targetCustomers.map((cust) => (
                         <span
                           key={cust}
                           className="rounded-md border border-slate-800 bg-[#0B1019] px-2.5 py-1 text-xs text-slate-300"
@@ -717,8 +743,8 @@ export function ServicesContactPage() {
                     >
                       <span>
                         {expandedService['business-marketing']
-                          ? 'Hide website features included'
-                          : 'See website features we build'}
+                          ? t.hideBusinessFeatures
+                          : t.showBusinessFeatures}
                       </span>
                       {expandedService['business-marketing'] ? (
                         <ChevronUp className="h-3.5 w-3.5" />
@@ -729,7 +755,7 @@ export function ServicesContactPage() {
 
                     {expandedService['business-marketing'] && (
                       <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-                        {portfolioConfig.services[1].deliverables.map((item) => (
+                        {t.services[1].deliverables.map((item) => (
                           <li key={item} className="flex items-start gap-2 text-xs text-slate-300">
                             <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-400" />
                             <span>{item}</span>
@@ -746,7 +772,7 @@ export function ServicesContactPage() {
                     onClick={() => selectServiceAndOpenForm('Business / Marketing Website')}
                     className="inline-flex items-center gap-2 rounded-xl bg-sky-400 px-5 py-3 text-sm font-semibold text-slate-950 transition-colors hover:bg-sky-300"
                   >
-                    <span>{portfolioConfig.services[1].ctaLabel}</span>
+                    <span>{t.services[1].ctaLabel}</span>
                     <ArrowRight className="h-4 w-4" />
                   </button>
                 </div>
@@ -754,7 +780,7 @@ export function ServicesContactPage() {
             </article>
           </Reveal>
 
-          {/* SERVICE 3 — Business Management Web Applications & Mobile Apps (STRONGEST EMPHASIS) */}
+          {/* SERVICE 3 — Business Management Web Applications & Mobile Apps */}
           <Reveal delay={0.08}>
             <article
               id="service-management"
@@ -769,23 +795,23 @@ export function ServicesContactPage() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="inline-flex items-center gap-2 rounded-full border border-sky-400/40 bg-sky-400/15 px-3 py-1 font-mono text-xs font-medium text-sky-200">
                     <Layers className="h-3.5 w-3.5" />
-                    <span>{portfolioConfig.services[2].badge}</span>
+                    <span>{t.services[2].badge}</span>
                   </div>
                   <span className="rounded-full border border-sky-400/30 bg-sky-400/10 px-3 py-1 font-mono text-[11px] text-sky-300">
-                    Primary Long-Term Focus
+                    {t.primaryFocusBadge}
                   </span>
                 </div>
 
                 <h3 className="mt-4 font-display text-2xl font-bold text-white sm:text-3xl lg:text-4xl">
-                  {portfolioConfig.services[2].headline}
+                  {t.services[2].headline}
                 </h3>
                 <p className="mt-3 max-w-3xl text-sm leading-relaxed text-slate-300 sm:text-base">
-                  {portfolioConfig.services[2].problemStatement}
+                  {t.services[2].problemStatement}
                 </p>
 
                 {/* Target customers */}
                 <div className="mt-5 flex flex-wrap gap-1.5">
-                  {portfolioConfig.services[2].targetCustomers.map((cust) => (
+                  {t.services[2].targetCustomers.map((cust) => (
                     <span
                       key={cust}
                       className="rounded-md border border-slate-700/80 bg-[#080C15] px-2.5 py-1 text-xs text-slate-200"
@@ -798,10 +824,10 @@ export function ServicesContactPage() {
                 {/* Industry-specific domain tabs */}
                 <div className="mt-7 rounded-2xl border border-slate-800/90 bg-[#080C15]/90 p-5">
                   <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-sky-400">
-                    What We Can Build By Industry
+                    {t.byIndustryEyebrow}
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {portfolioConfig.managementDomains.map((domain) => {
+                    {t.managementDomains.map((domain) => {
                       const active = domain.id === activeMgmtDomain;
                       return (
                         <button
@@ -837,16 +863,13 @@ export function ServicesContactPage() {
                 <div className="mt-6">
                   <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
                     <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-300">
-                      Flexible Platform Options
+                      {t.platformOptionsLabel}
                     </p>
-                    <p className="text-xs text-slate-400">
-                      We never push mobile apps automatically—the right option depends on your
-                      workflow, users, and budget.
-                    </p>
+                    <p className="text-xs text-slate-400">{t.platformOptionsNote}</p>
                   </div>
 
                   <div className="mt-3 grid gap-3 md:grid-cols-3">
-                    {portfolioConfig.platformOptions.map((opt, idx) => (
+                    {t.platformOptions.map((opt, idx) => (
                       <div
                         key={opt.title}
                         className="rounded-xl border border-slate-800/90 bg-[#0B101A] p-4"
@@ -871,12 +894,10 @@ export function ServicesContactPage() {
                     onClick={() => selectServiceAndOpenForm('Business Management Application')}
                     className="inline-flex items-center gap-2 rounded-xl bg-sky-400 px-6 py-3 text-sm font-semibold text-slate-950 shadow-sm transition-colors hover:bg-sky-300"
                   >
-                    <span>{portfolioConfig.services[2].ctaLabel}</span>
+                    <span>{t.services[2].ctaLabel}</span>
                     <ArrowRight className="h-4 w-4" />
                   </button>
-                  <span className="text-xs text-slate-400">
-                    Also available for Android or combined Web + Mobile systems.
-                  </span>
+                  <span className="text-xs text-slate-400">{t.managementExtraNote}</span>
                 </div>
               </div>
             </article>
@@ -891,22 +912,18 @@ export function ServicesContactPage() {
             <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
               <div className="max-w-2xl">
                 <p className="font-mono text-xs font-semibold uppercase tracking-wider text-sky-400">
-                  Why Work With Us
+                  {t.whyEyebrow}
                 </p>
                 <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                  Technology Should Fit Your Business. Not the Other Way Around.
+                  {t.whyHeading}
                 </h2>
               </div>
-              <p className="max-w-md text-xs leading-relaxed text-slate-400">
-                As a founder-led early-stage venture, every project gets direct attention—with a
-                long-term roadmap to add an AI-powered business guidance tool that helps owners
-                explore digital options with clarity.
-              </p>
+              <p className="max-w-md text-xs leading-relaxed text-slate-400">{t.whyNote}</p>
             </div>
           </Reveal>
 
           <StaggerGrid className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {portfolioConfig.differentiators.map((diff) => (
+            {t.differentiators.map((diff) => (
               <StaggerItem key={diff.title}>
                 <div className="surface-card surface-card-hover flex h-full flex-col rounded-2xl p-6">
                   <h3 className="font-display text-base font-bold text-white">{diff.title}</h3>
@@ -925,24 +942,21 @@ export function ServicesContactPage() {
             {/* Left guidance & direct contact column */}
             <div className="lg:col-span-5">
               <p className="font-mono text-xs font-semibold uppercase tracking-wider text-sky-400">
-                Start Your Project
+                {t.enquiryEyebrow}
               </p>
               <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                Tell Me About Your Project.
+                {t.enquiryHeading}
               </h2>
-              <p className="mt-3 text-sm leading-relaxed text-slate-300">
-                Share a little about your business and what you want to build. Let&apos;s understand
-                the requirement and explore the right solution.
-              </p>
+              <p className="mt-3 text-sm leading-relaxed text-slate-300">{t.enquirySubheading}</p>
 
               <div className="mt-6 rounded-2xl border border-slate-800/80 bg-[#0A0E17] p-5">
                 <p className="font-mono text-xs font-semibold text-slate-200">
-                  What happens next?
+                  {t.whatNextHeading}
                 </p>
                 <ul className="mt-3 space-y-2 text-xs leading-relaxed text-slate-400">
-                  <li>1. We review your business category, challenge, and goals.</li>
-                  <li>2. We reply via email to schedule a clear discovery conversation.</li>
-                  <li>3. You receive an honest scope &amp; estimation before any commitment.</li>
+                  {t.whatNextSteps.map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
                 </ul>
               </div>
 
@@ -954,7 +968,7 @@ export function ServicesContactPage() {
                   <div className="flex items-center gap-3">
                     <Mail className="h-5 w-5 text-sky-400" />
                     <div>
-                      <p className="font-mono text-[11px] text-slate-400">Direct Email</p>
+                      <p className="font-mono text-[11px] text-slate-400">{t.directEmailLabel}</p>
                       <p className="text-sm font-medium text-white">
                         {portfolioConfig.personal.email}
                       </p>
@@ -1006,15 +1020,11 @@ export function ServicesContactPage() {
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-4">
                   <div>
-                    <h3 className="font-display text-xl font-bold text-white">
-                      Project Enquiry Form
-                    </h3>
-                    <p className="mt-0.5 text-xs text-slate-400">
-                      Fields marked with * are required.
-                    </p>
+                    <h3 className="font-display text-xl font-bold text-white">{t.formTitle}</h3>
+                    <p className="mt-0.5 text-xs text-slate-400">{t.requiredNote}</p>
                   </div>
                   <span className="rounded-full border border-sky-400/25 bg-sky-400/10 px-3 py-1 font-mono text-[11px] text-sky-300">
-                    {enquiry.serviceRequired}
+                    {t.serviceRequiredLabels[enquiry.serviceRequired] ?? enquiry.serviceRequired}
                   </span>
                 </div>
 
@@ -1024,7 +1034,7 @@ export function ServicesContactPage() {
                       htmlFor="enquiry-full-name"
                       className="block text-xs font-medium text-slate-300"
                     >
-                      Full Name <span className="text-sky-400">*</span>
+                      {t.fields.fullName} <span className="text-sky-400">*</span>
                     </label>
                     <input
                       id="enquiry-full-name"
@@ -1032,7 +1042,7 @@ export function ServicesContactPage() {
                       required
                       value={enquiry.fullName}
                       onChange={(e) => setEnquiry({ ...enquiry, fullName: e.target.value })}
-                      placeholder="Your full name"
+                      placeholder={t.fields.fullNamePlaceholder}
                       className="mt-1.5 w-full rounded-xl border border-slate-800 bg-[#080B12] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-sky-400/60 focus:outline-none"
                     />
                     {enquiryErrors.fullName && (
@@ -1045,15 +1055,15 @@ export function ServicesContactPage() {
                       htmlFor="enquiry-org"
                       className="block text-xs font-medium text-slate-300"
                     >
-                      Business / Organisation Name{' '}
-                      <span className="text-slate-500">(optional)</span>
+                      {t.fields.organization}{' '}
+                      <span className="text-slate-500">{t.fields.optionalTag}</span>
                     </label>
                     <input
                       id="enquiry-org"
                       type="text"
                       value={enquiry.organization}
                       onChange={(e) => setEnquiry({ ...enquiry, organization: e.target.value })}
-                      placeholder="School, store, hotel, studio, or company"
+                      placeholder={t.fields.organizationPlaceholder}
                       className="mt-1.5 w-full rounded-xl border border-slate-800 bg-[#080B12] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-sky-400/60 focus:outline-none"
                     />
                   </div>
@@ -1063,7 +1073,7 @@ export function ServicesContactPage() {
                       htmlFor="enquiry-email"
                       className="block text-xs font-medium text-slate-300"
                     >
-                      Email Address <span className="text-sky-400">*</span>
+                      {t.fields.email} <span className="text-sky-400">*</span>
                     </label>
                     <input
                       id="enquiry-email"
@@ -1076,7 +1086,7 @@ export function ServicesContactPage() {
                         if (enquiryErrors.email) {
                           setEnquiryErrors((prev) => ({
                             ...prev,
-                            email: validateEmailAddress(value) ?? undefined,
+                            email: validateEmailAddress(value, v) ?? undefined,
                           }));
                         }
                       }}
@@ -1084,11 +1094,11 @@ export function ServicesContactPage() {
                         setEnquiryErrors((prev) => ({
                           ...prev,
                           email: enquiry.email.trim()
-                            ? validateEmailAddress(enquiry.email) ?? undefined
+                            ? validateEmailAddress(enquiry.email, v) ?? undefined
                             : prev.email,
                         }))
                       }
-                      placeholder="you@gmail.com or you@business.com"
+                      placeholder={t.fields.emailPlaceholder}
                       className="mt-1.5 w-full rounded-xl border border-slate-800 bg-[#080B12] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-sky-400/60 focus:outline-none"
                     />
                     {enquiryErrors.email && (
@@ -1102,7 +1112,8 @@ export function ServicesContactPage() {
                         htmlFor="enquiry-phone"
                         className="block text-xs font-medium text-slate-300"
                       >
-                        Phone Number <span className="text-slate-500">(optional)</span>
+                        {t.fields.phone}{' '}
+                        <span className="text-slate-500">{t.fields.optionalTag}</span>
                       </label>
                       {enquiry.phone.trim() && (
                         <span
@@ -1126,17 +1137,21 @@ export function ServicesContactPage() {
                         if (enquiryErrors.phone) {
                           setEnquiryErrors((prev) => ({
                             ...prev,
-                            phone: getMobileValidation(value).error ?? undefined,
+                            phone:
+                              getMobileValidation(value, v, t.fields.digitsSuffix).error ??
+                              undefined,
                           }));
                         }
                       }}
                       onBlur={() =>
                         setEnquiryErrors((prev) => ({
                           ...prev,
-                          phone: getMobileValidation(enquiry.phone).error ?? undefined,
+                          phone:
+                            getMobileValidation(enquiry.phone, v, t.fields.digitsSuffix).error ??
+                            undefined,
                         }))
                       }
-                      placeholder="10-digit mobile (e.g. 9876543210 or +91 ...)"
+                      placeholder={t.fields.phonePlaceholder}
                       className="mt-1.5 w-full rounded-xl border border-slate-800 bg-[#080B12] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-sky-400/60 focus:outline-none"
                     />
                     {enquiryErrors.phone && (
@@ -1149,7 +1164,7 @@ export function ServicesContactPage() {
                       htmlFor="enquiry-biz-cat"
                       className="block text-xs font-medium text-slate-300"
                     >
-                      Business Category
+                      {t.fields.businessCategory}
                     </label>
                     <select
                       id="enquiry-biz-cat"
@@ -1162,13 +1177,11 @@ export function ServicesContactPage() {
                       }
                       className="mt-1.5 w-full rounded-xl border border-slate-800 bg-[#080B12] px-3.5 py-2.5 text-sm text-white focus:border-sky-400/60 focus:outline-none"
                     >
-                      <option value="Education">Education</option>
-                      <option value="Retail / Grocery">Retail / Grocery</option>
-                      <option value="Restaurant / Hotel">Restaurant / Hotel</option>
-                      <option value="Media / Creative">Media / Creative</option>
-                      <option value="Professional services">Professional services</option>
-                      <option value="Personal brand">Personal brand</option>
-                      <option value="Other">Other</option>
+                      {BUSINESS_CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {t.businessCategoryLabels[cat] ?? cat}
+                        </option>
+                      ))}
                     </select>
                   </div>
 
@@ -1177,7 +1190,7 @@ export function ServicesContactPage() {
                       htmlFor="enquiry-service"
                       className="block text-xs font-medium text-slate-300"
                     >
-                      Service Required
+                      {t.fields.serviceRequired}
                     </label>
                     <select
                       id="enquiry-service"
@@ -1190,18 +1203,11 @@ export function ServicesContactPage() {
                       }
                       className="mt-1.5 w-full rounded-xl border border-slate-800 bg-[#080B12] px-3.5 py-2.5 text-sm text-white focus:border-sky-400/60 focus:outline-none"
                     >
-                      <option value="Personal Brand Website">Personal Brand Website</option>
-                      <option value="Business / Marketing Website">
-                        Business / Marketing Website
-                      </option>
-                      <option value="Business Management Application">
-                        Business Management Application
-                      </option>
-                      <option value="Android Application">Android Application</option>
-                      <option value="Website + Mobile Application">
-                        Website + Mobile Application
-                      </option>
-                      <option value="Custom Software / Other">Custom Software / Other</option>
+                      {SERVICE_OPTIONS.map((svc) => (
+                        <option key={svc} value={svc}>
+                          {t.serviceRequiredLabels[svc] ?? svc}
+                        </option>
+                      ))}
                     </select>
                   </div>
 
@@ -1210,7 +1216,8 @@ export function ServicesContactPage() {
                       htmlFor="enquiry-budget"
                       className="block text-xs font-medium text-slate-300"
                     >
-                      Approximate Budget <span className="text-slate-500">(optional)</span>
+                      {t.fields.budget}{' '}
+                      <span className="text-slate-500">{t.fields.optionalTag}</span>
                     </label>
                     <select
                       id="enquiry-budget"
@@ -1218,12 +1225,11 @@ export function ServicesContactPage() {
                       onChange={(e) => setEnquiry({ ...enquiry, budget: e.target.value })}
                       className="mt-1.5 w-full rounded-xl border border-slate-800 bg-[#080B12] px-3.5 py-2.5 text-sm text-white focus:border-sky-400/60 focus:outline-none"
                     >
-                      <option value="Below ₹25,000">Below ₹25,000</option>
-                      <option value="₹25,000–₹50,000">₹25,000–₹50,000</option>
-                      <option value="₹50,000–₹1 lakh">₹50,000–₹1 lakh</option>
-                      <option value="₹1–₹3 lakh">₹1–₹3 lakh</option>
-                      <option value="Above ₹3 lakh">Above ₹3 lakh</option>
-                      <option value="Need consultation">Need consultation</option>
+                      {BUDGET_OPTIONS.map((b) => (
+                        <option key={b} value={b}>
+                          {t.budgetLabels[b] ?? b}
+                        </option>
+                      ))}
                     </select>
                   </div>
 
@@ -1232,7 +1238,8 @@ export function ServicesContactPage() {
                       htmlFor="enquiry-timeline"
                       className="block text-xs font-medium text-slate-300"
                     >
-                      Expected Timeline <span className="text-slate-500">(optional)</span>
+                      {t.fields.timeline}{' '}
+                      <span className="text-slate-500">{t.fields.optionalTag}</span>
                     </label>
                     <select
                       id="enquiry-timeline"
@@ -1240,10 +1247,11 @@ export function ServicesContactPage() {
                       onChange={(e) => setEnquiry({ ...enquiry, timeline: e.target.value })}
                       className="mt-1.5 w-full rounded-xl border border-slate-800 bg-[#080B12] px-3.5 py-2.5 text-sm text-white focus:border-sky-400/60 focus:outline-none"
                     >
-                      <option value="As soon as possible">As soon as possible</option>
-                      <option value="Within one month">Within one month</option>
-                      <option value="Within three months">Within three months</option>
-                      <option value="Flexible">Flexible</option>
+                      {TIMELINE_OPTIONS.map((tl) => (
+                        <option key={tl} value={tl}>
+                          {t.timelineLabels[tl] ?? tl}
+                        </option>
+                      ))}
                     </select>
                   </div>
                 </div>
@@ -1253,8 +1261,7 @@ export function ServicesContactPage() {
                     htmlFor="enquiry-problem"
                     className="block text-xs font-medium text-slate-300"
                   >
-                    Brief Description of the Problem or Requirement{' '}
-                    <span className="text-sky-400">*</span>
+                    {t.fields.problemDesc} <span className="text-sky-400">*</span>
                   </label>
                   <textarea
                     id="enquiry-problem"
@@ -1264,7 +1271,7 @@ export function ServicesContactPage() {
                     onChange={(e) =>
                       setEnquiry({ ...enquiry, problemDescription: e.target.value })
                     }
-                    placeholder="Tell us how your work or business operates today and what problem you want software to solve..."
+                    placeholder={t.fields.problemPlaceholder}
                     className="mt-1.5 w-full rounded-xl border border-slate-800 bg-[#080B12] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-sky-400/60 focus:outline-none"
                   />
                   {enquiryErrors.problemDescription && (
@@ -1282,13 +1289,10 @@ export function ServicesContactPage() {
                       onChange={(e) => setEnquiry({ ...enquiry, consent: e.target.checked })}
                       className="mt-0.5 h-4 w-4 rounded border-slate-700 bg-slate-900 text-sky-400 focus:ring-sky-400"
                     />
-                    <span>
-                      I consent to sharing these details so Adarsh Singh can review my project
-                      requirement and respond via email.
-                    </span>
+                    <span>{t.fields.consentText}</span>
                   </label>
                   <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
-                    Privacy Notice: {portfolioConfig.contactForm.privacyNotice}
+                    {t.fields.privacyPrefix} {t.fields.privacyNotice}
                   </p>
                   {enquiryErrors.consent && (
                     <p className="mt-1.5 text-xs text-rose-400">{enquiryErrors.consent}</p>
@@ -1304,24 +1308,22 @@ export function ServicesContactPage() {
                     {enquiryStatus.type === 'submitting' ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" />
-                        <span>Submitting Enquiry...</span>
+                        <span>{t.submittingBtn}</span>
                       </>
                     ) : (
                       <>
                         <Send className="h-4 w-4" />
                         <span>
                           {portfolioConfig.contactForm.endpoint
-                            ? 'Submit Project Enquiry'
-                            : 'Prepare Project Enquiry'}
+                            ? t.submitEnquiryBtn
+                            : t.prepareEnquiryBtn}
                         </span>
                       </>
                     )}
                   </button>
 
                   {!portfolioConfig.contactForm.endpoint && (
-                    <span className="font-mono text-[11px] text-slate-500">
-                      Prepares a verified email / brief (set VITE_CONTACT_ENDPOINT for direct API)
-                    </span>
+                    <span className="font-mono text-[11px] text-slate-500">{t.noServerHint}</span>
                   )}
                 </div>
 
@@ -1340,21 +1342,15 @@ export function ServicesContactPage() {
                     role="status"
                     className="mt-5 rounded-xl border border-sky-400/35 bg-sky-400/10 p-4 text-sm text-slate-200"
                   >
-                    <p className="font-semibold text-sky-200">
-                      Your project enquiry is formatted and ready to send
-                    </p>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-300">
-                      Direct server submission is not configured in this environment, so your
-                      enquiry was not silently dropped. Open your email client with all fields
-                      pre-filled or copy the brief below:
-                    </p>
+                    <p className="font-semibold text-sky-200">{t.fallbackTitle}</p>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-300">{t.fallbackDesc}</p>
                     <div className="mt-3 flex flex-wrap gap-2.5">
                       <a
                         href={enquiryStatus.mailtoHref}
                         className="inline-flex items-center gap-1.5 rounded-lg bg-sky-400 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-sky-300"
                       >
                         <Mail className="h-3.5 w-3.5" />
-                        <span>Open Pre-filled Email</span>
+                        <span>{t.openEmailBtn}</span>
                       </a>
                       <button
                         type="button"
@@ -1364,12 +1360,12 @@ export function ServicesContactPage() {
                         {copiedEnquiry ? (
                           <>
                             <ClipboardCheck className="h-3.5 w-3.5 text-emerald-400" />
-                            <span>Copied Brief</span>
+                            <span>{t.copiedBriefBtn}</span>
                           </>
                         ) : (
                           <>
                             <Copy className="h-3.5 w-3.5" />
-                            <span>Copy Brief</span>
+                            <span>{t.copyBriefBtn}</span>
                           </>
                         )}
                       </button>
@@ -1392,7 +1388,7 @@ export function ServicesContactPage() {
                         className="inline-flex items-center gap-1.5 rounded-lg bg-sky-400 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-sky-300"
                       >
                         <Mail className="h-3.5 w-3.5" />
-                        <span>Send via Email Client</span>
+                        <span>{t.openEmailBtn}</span>
                       </a>
                       <button
                         type="button"
@@ -1400,7 +1396,7 @@ export function ServicesContactPage() {
                         className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-medium text-slate-200"
                       >
                         <Copy className="h-3.5 w-3.5" />
-                        <span>{copiedEnquiry ? 'Copied' : 'Copy Brief'}</span>
+                        <span>{copiedEnquiry ? t.copiedBriefBtn : t.copyBriefBtn}</span>
                       </button>
                     </div>
                   </div>
@@ -1411,7 +1407,7 @@ export function ServicesContactPage() {
         </Reveal>
       </section>
 
-      {/* 7. TEA TALK — FOR DEVELOPERS, FOUNDERS & TECHNOLOGY ENTHUSIASTS */}
+      {/* TEA TALK — FOR DEVELOPERS, FOUNDERS & TECHNOLOGY ENTHUSIASTS */}
       <section
         id="tea-talk"
         className="border-t border-amber-400/15 bg-gradient-to-b from-[#0E0B09] via-[#0B0A0D] to-[#07090E]"
@@ -1423,21 +1419,21 @@ export function ServicesContactPage() {
                 <div className="lg:col-span-7">
                   <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 font-mono text-xs text-amber-200">
                     <Coffee className="h-3.5 w-3.5" />
-                    <span>For Developers, Founders &amp; Builders</span>
+                    <span>{t.teaTalk.badge}</span>
                   </span>
 
                   <h2 className="mt-4 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                    {portfolioConfig.teaTalk.heading}
+                    {t.teaTalk.heading}
                   </h2>
 
                   <div className="mt-4 space-y-3 text-sm leading-relaxed text-slate-300 sm:text-base">
-                    {portfolioConfig.teaTalk.paragraphs.map((p) => (
+                    {t.teaTalk.paragraphs.map((p) => (
                       <p key={p}>{p}</p>
                     ))}
                   </div>
 
                   <p className="mt-4 border-l-2 border-amber-400/60 pl-4 font-display text-base font-semibold text-amber-200 sm:text-lg">
-                    {portfolioConfig.teaTalk.centralLine}
+                    {t.teaTalk.centralLine}
                   </p>
 
                   <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -1446,7 +1442,7 @@ export function ServicesContactPage() {
                       onClick={() => setTeaTalkOpen((prev) => !prev)}
                       className="inline-flex items-center gap-2 rounded-xl border border-amber-400/45 bg-amber-400/15 px-5 py-2.5 text-sm font-semibold text-amber-100 transition-colors hover:bg-amber-400/25"
                     >
-                      <span>{portfolioConfig.teaTalk.ctaLabel}</span>
+                      <span>{t.teaTalk.ctaLabel}</span>
                     </button>
                     <a
                       href={portfolioConfig.social.linkedin}
@@ -1454,7 +1450,7 @@ export function ServicesContactPage() {
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700/80 px-4 py-2.5 text-xs font-medium text-slate-300 transition-colors hover:border-amber-400/35 hover:text-white"
                     >
-                      <span>Or message on LinkedIn</span>
+                      <span>{t.teaTalk.linkedinAlt}</span>
                       <ArrowUpRight className="h-3.5 w-3.5" />
                     </a>
                   </div>
@@ -1465,7 +1461,6 @@ export function ServicesContactPage() {
                 </div>
               </div>
 
-              {/* Expandable Casual Tea Talk Form */}
               {teaTalkOpen && (
                 <form
                   onSubmit={handleTeaTalkSubmit}
@@ -1473,12 +1468,9 @@ export function ServicesContactPage() {
                   className="mt-8 border-t border-amber-400/15 pt-7"
                 >
                   <h3 className="font-display text-lg font-bold text-white">
-                    Say Hello &amp; Grab a Virtual Tea
+                    {t.teaTalk.formTitle}
                   </h3>
-                  <p className="mt-1 text-xs text-slate-400">
-                    No project scope needed—just drop a note about what you&apos;re exploring or
-                    building.
-                  </p>
+                  <p className="mt-1 text-xs text-slate-400">{t.teaTalk.formSub}</p>
 
                   <div className="mt-5 grid gap-4 sm:grid-cols-2">
                     <div>
@@ -1486,7 +1478,7 @@ export function ServicesContactPage() {
                         htmlFor="tea-name"
                         className="block text-xs font-medium text-slate-300"
                       >
-                        Name <span className="text-amber-300">*</span>
+                        {t.teaTalk.nameLabel} <span className="text-amber-300">*</span>
                       </label>
                       <input
                         id="tea-name"
@@ -1494,7 +1486,7 @@ export function ServicesContactPage() {
                         required
                         value={teaTalk.name}
                         onChange={(e) => setTeaTalk({ ...teaTalk, name: e.target.value })}
-                        placeholder="Your name"
+                        placeholder={t.teaTalk.namePlaceholder}
                         className="mt-1.5 w-full rounded-xl border border-slate-800 bg-[#08090D] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-amber-400/60 focus:outline-none"
                       />
                       {teaTalkErrors.name && (
@@ -1507,7 +1499,7 @@ export function ServicesContactPage() {
                         htmlFor="tea-contact"
                         className="block text-xs font-medium text-slate-300"
                       >
-                        Email or Contact <span className="text-amber-300">*</span>
+                        {t.teaTalk.contactLabel} <span className="text-amber-300">*</span>
                       </label>
                       <input
                         id="tea-contact"
@@ -1515,7 +1507,7 @@ export function ServicesContactPage() {
                         required
                         value={teaTalk.contact}
                         onChange={(e) => setTeaTalk({ ...teaTalk, contact: e.target.value })}
-                        placeholder="Email or handle"
+                        placeholder={t.teaTalk.contactPlaceholder}
                         className="mt-1.5 w-full rounded-xl border border-slate-800 bg-[#08090D] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-amber-400/60 focus:outline-none"
                       />
                       {teaTalkErrors.contact && (
@@ -1528,14 +1520,15 @@ export function ServicesContactPage() {
                         htmlFor="tea-profile"
                         className="block text-xs font-medium text-slate-300"
                       >
-                        LinkedIn / GitHub <span className="text-slate-500">(optional)</span>
+                        {t.teaTalk.profileLabel}{' '}
+                        <span className="text-slate-500">{t.fields.optionalTag}</span>
                       </label>
                       <input
                         id="tea-profile"
                         type="url"
                         value={teaTalk.profileUrl}
                         onChange={(e) => setTeaTalk({ ...teaTalk, profileUrl: e.target.value })}
-                        placeholder="https://github.com/... or linkedin.com/in/..."
+                        placeholder={t.teaTalk.profilePlaceholder}
                         className="mt-1.5 w-full rounded-xl border border-slate-800 bg-[#08090D] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-amber-400/60 focus:outline-none"
                       />
                     </div>
@@ -1545,14 +1538,14 @@ export function ServicesContactPage() {
                         htmlFor="tea-topic"
                         className="block text-xs font-medium text-slate-300"
                       >
-                        What would you like to talk about?
+                        {t.teaTalk.topicLabel}
                       </label>
                       <input
                         id="tea-topic"
                         type="text"
                         value={teaTalk.topic}
                         onChange={(e) => setTeaTalk({ ...teaTalk, topic: e.target.value })}
-                        placeholder="AI systems, startup ideas, engineering, collaboration..."
+                        placeholder={t.teaTalk.topicPlaceholder}
                         className="mt-1.5 w-full rounded-xl border border-slate-800 bg-[#08090D] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-amber-400/60 focus:outline-none"
                       />
                     </div>
@@ -1563,7 +1556,7 @@ export function ServicesContactPage() {
                       htmlFor="tea-message"
                       className="block text-xs font-medium text-slate-300"
                     >
-                      Your Message <span className="text-amber-300">*</span>
+                      {t.teaTalk.messageLabel} <span className="text-amber-300">*</span>
                     </label>
                     <textarea
                       id="tea-message"
@@ -1571,7 +1564,7 @@ export function ServicesContactPage() {
                       required
                       value={teaTalk.message}
                       onChange={(e) => setTeaTalk({ ...teaTalk, message: e.target.value })}
-                      placeholder="What are you working on or curious about right now?"
+                      placeholder={t.teaTalk.messagePlaceholder}
                       className="mt-1.5 w-full rounded-xl border border-slate-800 bg-[#08090D] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-amber-400/60 focus:outline-none"
                     />
                     {teaTalkErrors.message && (
@@ -1588,15 +1581,15 @@ export function ServicesContactPage() {
                       {teaTalkStatus.type === 'submitting' ? (
                         <>
                           <Loader2 className="h-4 w-4 animate-spin" />
-                          <span>Sending Note...</span>
+                          <span>{t.teaTalk.sendingBtn}</span>
                         </>
                       ) : (
                         <>
                           <Coffee className="h-4 w-4" />
                           <span>
                             {portfolioConfig.contactForm.endpoint
-                              ? 'Send Tea Talk Note'
-                              : 'Prepare Tea Talk Email'}
+                              ? t.teaTalk.sendBtn
+                              : t.teaTalk.prepareBtn}
                           </span>
                         </>
                       )}
@@ -1606,7 +1599,7 @@ export function ServicesContactPage() {
                       onClick={() => setTeaTalkOpen(false)}
                       className="rounded-xl border border-slate-700 px-4 py-2 text-xs text-slate-300 hover:text-white"
                     >
-                      Collapse
+                      {t.teaTalk.collapseBtn}
                     </button>
                   </div>
 
@@ -1625,19 +1618,15 @@ export function ServicesContactPage() {
                       role="status"
                       className="mt-4 rounded-xl border border-amber-400/35 bg-amber-400/10 p-4 text-xs text-slate-200"
                     >
-                      <p className="font-semibold text-amber-200">
-                        Your Tea Talk note is ready to send
-                      </p>
-                      <p className="mt-1 text-slate-300">
-                        Open your email app with the note pre-filled or copy it below:
-                      </p>
+                      <p className="font-semibold text-amber-200">{t.teaTalk.fallbackTitle}</p>
+                      <p className="mt-1 text-slate-300">{t.teaTalk.fallbackDesc}</p>
                       <div className="mt-3 flex flex-wrap gap-2.5">
                         <a
                           href={teaTalkStatus.mailtoHref}
                           className="inline-flex items-center gap-1.5 rounded-lg bg-amber-300 px-4 py-2 font-semibold text-slate-950 hover:bg-amber-200"
                         >
                           <Mail className="h-3.5 w-3.5" />
-                          <span>Open Pre-filled Email</span>
+                          <span>{t.teaTalk.openEmailBtn}</span>
                         </a>
                         <button
                           type="button"
@@ -1645,7 +1634,7 @@ export function ServicesContactPage() {
                           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 font-medium text-slate-200"
                         >
                           <Copy className="h-3.5 w-3.5" />
-                          <span>{copiedTea ? 'Copied Note' : 'Copy Note'}</span>
+                          <span>{copiedTea ? t.teaTalk.copiedBtn : t.teaTalk.copyBtn}</span>
                         </button>
                       </div>
                     </div>
@@ -1663,7 +1652,7 @@ export function ServicesContactPage() {
                           className="inline-flex items-center gap-1.5 rounded-lg bg-amber-300 px-4 py-2 font-semibold text-slate-950"
                         >
                           <Mail className="h-3.5 w-3.5" />
-                          <span>Send via Email Client</span>
+                          <span>{t.teaTalk.openEmailBtn}</span>
                         </a>
                         <button
                           type="button"
@@ -1671,7 +1660,7 @@ export function ServicesContactPage() {
                           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 font-medium text-slate-200"
                         >
                           <Copy className="h-3.5 w-3.5" />
-                          <span>{copiedTea ? 'Copied' : 'Copy Note'}</span>
+                          <span>{copiedTea ? t.teaTalk.copiedBtn : t.teaTalk.copyBtn}</span>
                         </button>
                       </div>
                     </div>
