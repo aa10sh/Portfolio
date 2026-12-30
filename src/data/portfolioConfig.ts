@@ -360,6 +360,53 @@ export const portfolioConfig = {
 
   projects: [
     {
+      id: 'documind-ai',
+      title: 'DocuMind AI',
+      subtitle: 'Multilingual Agentic RAG Document Intelligence (EN · HI · Hinglish)',
+      featured: true,
+      flagship: true,
+      primaryCategory: 'AI/ML',
+      categories: ['AI/ML', 'Web Development', 'Backend and Automation'],
+      highlightBadge: 'Flagship · Live Demo',
+      problem:
+        'Professionals and multilingual teams waste hours searching dense PDF, DOCX, and TXT files—and existing tools rarely handle natural Hindi or Hinglish queries with verifiable page citations.',
+      whyBuilt:
+        'Built as a single-origin, production-hardened Retrieval-Augmented Generation platform so users can upload documents once and ask grounded text or voice questions in English, Hindi, or Hinglish.',
+      solutionOverview:
+        'A full-stack React 18 + TypeScript + FastAPI platform orchestrated with LangGraph and PostgreSQL (pgvector HNSW), supporting SSE streaming, editable OpenAI voice transcription, PyMuPDF + Tesseract OCR, and inline `[filename, p. N]` citations.',
+      architecture: [
+        'Single-origin React 18 + TypeScript SPA & FastAPI backend served from Render with HttpOnly DB-backed session cookies & CSRF protection',
+        'Shared document workspace using PyMuPDF + Tesseract OCR (`eng` + `hin`), token-aware chunking, and private Supabase Storage',
+        'Multilingual LangGraph RAG pipeline: Language detection (EN / HI / Hinglish) → idiom-safe query translation → 1536d OpenAI embeddings & pgvector HNSW search',
+        'Hard 2,000-token input budget (`tiktoken`) + 600-token output cap with real-time SSE streaming and deterministic refusals when evidence is missing',
+        '3 persistent chat threads per user with LangGraph PostgresSaver checkpoints and Map-Reduce summarization',
+      ],
+      features: [
+        'Multilingual Q&A in English, Hindi (Devanagari), and Hinglish via text or editable voice transcripts',
+        'Strict inline page citations (`[filename, p. N]`) generated only from chunks present in context',
+        'Single-origin security: Argon2id hashing, SHA-256 opaque sessions, zero tokens in localStorage',
+        'Live cloud deployment on Render + Supabase PostgreSQL (`pgvector`) with automated CI checks',
+      ],
+      challenges: [
+        'Ensuring Hindi and Hinglish queries preserve technical acronyms and Devanagari script without drifting during translation or vector retrieval.',
+        'Enforcing strict 2,000-token prompt budgets, cross-process job locks (`pg_try_advisory_xact_lock`), and Supavisor pooler compatibility on zero-cost infrastructure.',
+      ],
+      technologies: [
+        'React 18',
+        'TypeScript',
+        'FastAPI',
+        'LangGraph',
+        'OpenAI API',
+        'PostgreSQL (pgvector)',
+        'Supabase',
+        'Tesseract OCR',
+        'Docker',
+      ],
+      githubUrl: 'https://github.com/aa10sh/Documind-AI',
+      liveDemoUrl: 'https://documind-ai-v2.onrender.com/login',
+      mockupVariant: 'documind',
+    },
+    {
       id: 'cognify-ai',
       title: 'Cognify AI',
       subtitle: 'Full-Stack Agentic AI Cognitive Recall & Evaluation Platform',
@@ -492,49 +539,6 @@ export const portfolioConfig = {
       githubUrl: 'https://github.com/aa10sh/Deal_Scorer',
       liveDemoUrl: 'https://tophawksassignment-myjtwwt6tauvbjunkvckxd.streamlit.app/',
       mockupVariant: 'dealscorer',
-    },
-    {
-      id: 'documind-ai',
-      title: 'DocuMind AI',
-      subtitle: 'Dockerized RAG Document Simplification & Q&A System',
-      featured: true,
-      flagship: true,
-      primaryCategory: 'AI/ML',
-      categories: ['AI/ML', 'Web Development', 'Backend and Automation'],
-      highlightBadge: 'Flagship · Microservices',
-      problem:
-        'Professionals and teams waste hours scanning dense PDF and DOCX documents to locate key clauses, summaries, or specific answers.',
-      whyBuilt:
-        'Built as a containerized, production-structured Retrieval-Augmented Generation microservice that turns complex documents into grounded conversational Q&A.',
-      solutionOverview:
-        'Separates an Nginx static frontend from a FastAPI RAG backend powered by semantic text chunking, OpenAI embeddings, FAISS vector indexing, and LangChain response generation, packaged via Docker Compose.',
-      architecture: [
-        'Nginx containerized frontend serving the upload, summary, and chat UI',
-        'FastAPI + Uvicorn backend with modular `api/`, `rag/`, `services/`, and `config/` layers',
-        'PDF/DOCX text extraction → semantic chunking → OpenAI Embeddings → FAISS vector similarity store',
-        'Structured logging with Loguru and multi-container orchestration via Docker Compose for AWS EC2',
-      ],
-      features: [
-        'Upload PDF and DOCX documents for automated parsing and concise AI summarization',
-        'Context-aware RAG chat grounded in retrieved FAISS vector chunks',
-        'Published Docker Hub image (`aa10sh/aa10sh-documind-ai`) and one-command `docker compose up`',
-      ],
-      challenges: [
-        'Balancing chunk size and overlap so multi-paragraph explanations retain context without bloating prompt tokens.',
-        'Decoupling frontend Nginx delivery from FastAPI backend inference for clean containerized deployment.',
-      ],
-      technologies: [
-        'FastAPI',
-        'LangChain',
-        'OpenAI API',
-        'FAISS',
-        'Pydantic',
-        'Nginx',
-        'Docker Compose',
-        'AWS EC2',
-      ],
-      githubUrl: 'https://github.com/aa10sh/Documind-AI',
-      mockupVariant: 'documind',
     },
     {
       id: 'dropout-risk',

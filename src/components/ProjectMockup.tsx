@@ -155,29 +155,35 @@ export function ProjectMockup({ variant, compact = false }: ProjectMockupProps) 
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 rounded-md border border-sky-400/25 bg-sky-400/10 px-2 py-0.5 font-mono text-[10px] text-sky-300">
               <FileText className="h-3 w-3" />
-              RAG Microservice
+              Multilingual Agentic RAG
             </span>
-            <span className="font-mono text-[10px] text-slate-400">Architecture Preview</span>
+            <span className="font-mono text-[10px] text-slate-400">Illustrative Preview</span>
           </div>
 
           <div className="my-auto space-y-2.5">
             <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900/75 px-3 py-2">
-              <span className="font-mono text-[10px] text-slate-300">PDF / DOCX &rarr; Semantic Chunks</span>
+              <span className="font-mono text-[10px] text-slate-300">
+                PDF / DOCX / TXT + OCR &rarr; 2k Token Budget
+              </span>
               <Layers className="h-3.5 w-3.5 text-sky-400" />
             </div>
             <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900/75 px-3 py-2">
-              <span className="font-mono text-[10px] text-slate-300">OpenAI Embeddings &rarr; FAISS Index</span>
+              <span className="font-mono text-[10px] text-slate-300">
+                EN / HI / Hinglish + Voice &rarr; pgvector HNSW
+              </span>
               <Cpu className="h-3.5 w-3.5 text-sky-400" />
             </div>
             <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900/75 px-3 py-2">
-              <span className="font-mono text-[10px] text-slate-300">Nginx &harr; FastAPI &rarr; Grounded Q&amp;A</span>
+              <span className="font-mono text-[10px] text-slate-300">
+                SSE Streamed Answers + [filename, p. N]
+              </span>
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
             </div>
           </div>
 
           <div className="flex items-center justify-between border-t border-slate-800/70 pt-2 font-mono text-[10px] text-slate-400">
-            <span>Docker Compose</span>
-            <span className="text-sky-300">AWS EC2 Ready</span>
+            <span>React 18 · FastAPI · LangGraph</span>
+            <span className="text-emerald-400">Live on Render</span>
           </div>
         </div>
       );
